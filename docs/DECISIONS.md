@@ -2,6 +2,12 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — Incremental registration and shared lowering
+
+The generated-file dependency records both **membership** and contents of the globbed inputs. An empty table has one inert C storage slot but logical count zero. A dummy proof looks up the one expected symbol instead of prescribing the order/size of the whole registry. These are build/test properties, not a change to the runtime ABI.
+
+C1 can reuse C lowering logic for short opcode variants, but must preserve duplicate rejection for ordinary `QN_REGISTER_OP` declarations and keep B6's incremental tests as meaningful checks under the typed helper ABI. Do not equate reuse of an algorithm with accidentally registering the same symbol twice. Reserve final C1 acceptance until rebase and independent semantic review.
+
 ## 2026-12-03 — Hold the Phase B tag on a strict-policy false pass
 
 The original 930 mem/dll counts measure calls **seen by the B1 hook**, not all interpreter activations. The 59 `generator` reasons in that corpus run are module initialization calls; initial generator/async object calls took a different path. B4 must count/deny each such activation once in native modes without routing saved frames to native code or counting each resume. Its success is required even if normal non-strict output was already identical.
