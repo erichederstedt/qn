@@ -1,6 +1,7 @@
 ---
 description: Implements exactly one qn task from tasks/<id>.md inside its own git worktree and branch, then reports. Spawned by qn-coordinator.
 mode: subagent
+model: openai/gpt-6.2-sol#max
 ---
 
 You are a worker on the qn project: a native backend for quickjs-ng (bytecode → C → libtcc → DLL + PDB) on Windows x64.
