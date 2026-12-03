@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phases A and B are tagged. B1–B6 are merged. C1's integrated memory backend is in final branch review; generated JS execution is not on `main` at the Phase B boundary.
+Phases A and B are tagged. B1–B6 are merged. C1 is reopened for an exception release-order fix on its branch; generated JS execution is not on `main`. C2–C9 and D1 remain blocked on C1.
 
 ## Startup log
 
@@ -114,3 +114,4 @@ Phase B proves the hook with **hand-installed C entries**, not generated JS. Its
 - **C1 final candidate `207efbee`:** coordinator quick passed 29 Python tests, 32 CTests, 61/61 raw fixtures and the 300-identity samples. All 19 focused checks passed with lint, including a strict mem run with 19 real native calls (7 exceptional) and zero fallback. Patch equivalence and per-fixture statistics agreed. The heavy `check.py` and independent acceptance review are running; still not merged.
 - **Prepared, not dispatched:** `tasks/opcode_families.md` assigns each of the 252 final opcode names exactly once. C2–C9 task files are `todo` pending C1 approval. The candidate's 61-fixture data contains 814 known first-blocker calls (533 in closures) and 64 static installed instruction occurrences. Recheck these figures before dispatch; neither is a count of executed JS instructions.
 - **Handoff review:** the C1 guides now explain the actual call path, single owned stack prefix on exception, numbered helper ABI, registry shims, primary decode grammar and how to prove a strict native call without running an unsupported wrapper. D1 is authorized to replace the ordinary `no_native` mode gate, not to change B4 activation or frame teardown. When C4 makes `mul` compilable it must retain the sticky unsupported-opcode test with another real blocker and add positive native `mul` coverage. Neither task is running.
+- **C1 held and reopened (revision 3).** The final independent verifier passed all 19 focused checks and quick on `207efbee` but found a high semantic mismatch by inspection: on a JS exception generated code frees still-live operands before the shared engine can run stack preparation; uncatchable interrupts also have a different release order from the generated tail. The old tests checked final counts, not what a callback could observe. Preserve the actual live operands for the interpreter's existing exception/teardown and add focused event-order comparisons. Also isolate the rejection test from future `mul` support (supersedes the provisional C4 transition), clarify guide/test registration and fix retained-C filename collisions. The old full run cannot authorize a merge, regardless of its result. No change to the tagged Phase B engine.

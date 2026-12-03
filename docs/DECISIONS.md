@@ -2,6 +2,12 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — An ordinary native exception must preserve interpreter release timing (C1)
+
+The static depth at a failing helper identifies which values remain owned. It does **not** establish when to release them. The pin can invoke `Error.prepareStackTrace` before the catchable operand walk; an uncatchable interrupt instead reaches var-ref closure and forward frame cleanup. The candidate's generated reverse-free tail bypassed those distinctions. Keep the §8 C1 static per-depth exit, but transfer the actual live operands to the existing engine exception/teardown code to discharge ownership at the interpreter's point. This is ordinary exception propagation, not Phase E native handlers. Keep the fixed entry ABI, no post-entry replay and no duplicated unwinder. An existing helper ownership change requires an ABI version bump.
+
+The full run on the held snapshot is historical evidence only. Reopen C1 and require a normal language-conformance event-order test, independent re-review and a fresh full run. Isolate the intentionally missing registration in the negative test rather than coupling a sticky-rejection assertion to an opcode that a family is meant to implement.
+
 ## 2026-12-03 — Counting coroutine calls without changing resume behavior (B4)
 
 In mem/dll the three coroutine class-call entries record `generator`, `async_function` (also direct `JS_EVAL_FLAG_ASYNC`) or `async_generator` **once per initial activation**. In strict mode they refuse before parameter evaluation, frame/promise allocation or observable JS work. `module_init` is the separate ordinary-class wrapper at linking; do not count module evaluation or saved resumes again. Interpreter mode records no fallback. Checking at `async_func_resume` or after promise creation is too late. Keep negatives out of `QN_THRESHOLD` before unsigned conversion, including after leading whitespace.

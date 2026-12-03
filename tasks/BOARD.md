@@ -15,7 +15,7 @@
 | B4 | merged | B | B1, B3 | ★ Enforce fallback on initial coroutine activation |
 | B5 | merged | B | B2, B3 | Decode the JS corpus in its execution grammar |
 | B6 | merged | B | B1 | Incremental registry and multi-family hook proof |
-| C1 | review | C | B2 | ★ Emitter framework + memory driver + first opcodes |
+| C1 | running | C | B2 | ★ Emitter framework + memory driver + first opcodes |
 | C2 | todo | C | C1 | Constants and literals |
 | C3 | todo | C | C1 | Locals, arguments and TDZ checks |
 | C4 | todo | C | C1 | Arithmetic, comparisons and type predicates |
