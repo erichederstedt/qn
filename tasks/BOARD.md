@@ -12,7 +12,7 @@
 | B1 | merged | B | A1, A5 | ★ Engine hook + glue skeleton |
 | B2 | merged | B | B1 | ★ Decoder + analysis |
 | B3 | merged | B | B1 | Differential runner with modes |
-| B4 | running | B | B1, B3 | ★ Enforce fallback on initial coroutine activation |
+| B4 | review | B | B1, B3 | ★ Enforce fallback on initial coroutine activation |
 | B5 | merged | B | B2, B3 | Decode the JS corpus in its execution grammar |
 | B6 | merged | B | B1 | Incremental registry and multi-family hook proof |
 | C1 | running | C | B2 | ★ Emitter framework + memory driver + first opcodes |
