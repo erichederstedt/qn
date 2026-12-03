@@ -5,7 +5,7 @@
 | A1 | running | A | none | ★ Toolchain + quickjs-ng |
 | A2 | running | A | none | ★ TinyCC |
 | A3 | todo | A | A2 | ★ PDB risk check |
-| A4 | running | A | none | Initial JS test corpus |
+| A4 | merged | A | none | Initial JS test corpus |
 | A5 | todo | A | A1 | test262 + check scripts |
 | B1 | todo | B | A1, A5 | ★ Engine hook + glue skeleton |
 | B2 | todo | B | B1 | ★ Decoder + analysis |
