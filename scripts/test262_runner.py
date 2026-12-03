@@ -222,17 +222,25 @@ def write_baseline(path: Path, passes: set[str], source: str) -> None:
 def parse_failures(path: Path) -> tuple[set[str], int]:
     failed: set[str] = set()
     rows = 0
+    have_header = False
     if not path.exists():
         raise ValueError(f"run-test262 did not create its error output: {path}")
     for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        if not raw:
+        if not raw.strip():
             continue
         match = ERROR_ID_RE.match(raw)
-        if not match:
+        if match:
+            test_id = normalized_test_id(match.group(1))
+            failed.add(test_id)
+            rows += 1
+            have_header = True
+            continue
+        # run-test262 writes an exception's complete string after its header;
+        # embedded newlines therefore produce arbitrary continuation lines.
+        # They are data only within such a record.  In particular, a malformed
+        # test262 header must not become continuation text after a valid one.
+        if not have_header or raw.startswith("test262/test/"):
             raise ValueError(f"unrecognized run-test262 error row: {raw!r}")
-        test_id = normalized_test_id(match.group(1))
-        failed.add(test_id)
-        rows += 1
     return failed, rows
 
 
