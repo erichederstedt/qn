@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phases A and B have passed their gates. B1–B6 are merged. C1 is integrating the memory emitter with B4 in an isolated worktree; generated JS execution is not on `main` at the Phase B boundary.
+Phases A and B are tagged. B1–B6 are merged. C1's integrated memory backend is in final branch review; generated JS execution is not on `main` at the Phase B boundary.
 
 ## Startup log
 
@@ -99,6 +99,8 @@ Phase B proves the hook with **hand-installed C entries**, not generated JS. Its
 
 **Deferred/tracked:** the four functions with unsized dead bytecode stay interpreted; the known parse-negative mismatch is a property of the pinned parser. CLI aliases are scheduled in D5; coroutine execution and the permanent strict promise-hook assertion belong to G1. The separate static upstream bytes-module ownership question remains unverified. Phase C work can proceed, with no C1 code included in the Phase B tag.
 
+`phase-B-done` is an annotated local tag at `9b0c67e8`. The full check also passed on that exact documentation-complete snapshot. Nothing was pushed.
+
 ## Phase C
 
 - Clarified C1's memory-driver, policy and cleanup ownership and how to prove native `mem` execution without weakening the existing `dll` differential check. Defined D1–D4 with their actual dependencies; no Phase D work is running. Family assignments remain pending C1's registry and measured blocker opcodes.
@@ -108,3 +110,4 @@ Phase B proves the hook with **hand-installed C entries**, not generated JS. Its
 - **C1 preliminary verifier: no verdict.** The service stopped the optional pre-integration review without a report. No finding or approval can be inferred from that stop. Do not retry the stopped investigation on the old snapshot. Continue the B6 integration and require the ordinary independent compiler-conformance/guide review, documented tests and full check on the final candidate before any C1 merge or fan-out.
 - **C1 integrated B5/B6 (`f5e659e5`, branch only).** The worker passed quick: 29 Python tests, 26 CTests, all 61 fixtures and zero quick-sample regressions. The coordinator verified 72 distinct registered symbols, 12 contiguous helper slots and 8/8 focused mem and B1 hook CTests with lint. The strict generated run still made 19 native calls with zero fallbacks; the separate 61-file corpus measured 14 installs and 41 native calls in mem, none in dll. This candidate predates B4; do not compare its old coroutine counters to the corrected Phase B counts. C1 is in review pending B4 integration, final independent approval and the full check.
 - **C1 final integration started** after B4 merged. Preserve the coroutine class guards and counts when combining the ordinary memory path and the mirrored engine patch. Pre-integration smoke numbers do not replace the required integrated review/full check.
+- **Integrated C1 in review (`a039c3de`, branch only).** The worker passed all 19 focused coroutine/memory/hook/policy/decode tests with lint, then the all-mode differential suite and quick check (29 Python tests, 32 CTests, 61 fixtures, zero quick-sample regressions). The 61-file corpus measured 14 real installs and 41 native calls in mem, with 915 fallbacks; dll had 956 fallbacks and no compilations/calls. These totals include the new C1 smoke fixture. The coordinator is rebasing onto the tagged Phase B history for the final full check and independent conformance/guide review.
