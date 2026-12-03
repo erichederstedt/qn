@@ -62,15 +62,16 @@ def main() -> int:
     dispatch.append("static const struct QnOpcodeDispatchEntry {")
     dispatch.append("    const char *opcode;")
     dispatch.append("    QnEmitOpcode *emit;")
-    dispatch.append("} qn_opcode_dispatch[] = {")
-    for opcode, emitter, _ in registrations:
-        dispatch.append(f'    {{ "{opcode}", {emitter} }},')
+    if registrations:
+        dispatch.append("} qn_opcode_dispatch[] = {")
+        for opcode, emitter, _ in registrations:
+            dispatch.append(f'    {{ "{opcode}", {emitter} }},')
+    else:
+        # ISO C needs storage for at least one entry; the logical count is zero.
+        dispatch.append("} qn_opcode_dispatch[1] = {")
+        dispatch.append("    { 0, 0 },")
     dispatch.append("};")
     dispatch.append(f"static const size_t qn_opcode_dispatch_count = {len(registrations)};")
-    # ISO C rejects an empty initializer when the skeleton has no families.
-    if not registrations:
-        dispatch[-3] = "} qn_opcode_dispatch[1] = {"
-        dispatch[-2] = '    { 0, 0 },'
     write_if_changed(out_dir / "qn_emit_dispatch.inc", "\n".join(dispatch) + "\n")
 
     helpers = [GENERATED]
