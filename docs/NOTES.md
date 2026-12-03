@@ -45,10 +45,11 @@ Results on 2026-12-03: configure **passed**, build **passed** (23 Ninja steps on
 - Pin: `79ba990875c3c316f8cd06672896063e38f40887` (commit date
   2026-11-28, subject `2 reverts & 1 small fix`), version `0.9.28rc`.
   `TCC_GITHASH` embeds the full pin in the built compiler.
-- The 562 tracked files under `third_party/tinycc/` are an unmodified copy of
-  that checkout (the upstream `.git` directory is not vendored).  There are
-  currently **no source patches**, so `patches/tinycc/` is empty.  Any future
-  source edit must have an equivalent patch in that directory.
+- The 562 tracked files under `third_party/tinycc/` came from that checkout
+  (the upstream `.git` directory is not vendored). A3 subsequently made one
+  source change, mirrored by
+  `patches/tinycc/0001-line-directive-names-following-line.patch`.
+  Every source edit must continue to have an equivalent patch there.
 - TinyCC is LGPL-2.1-or-later; its `COPYING` and `RELICENSING` files are kept
   with the source.
 - `cmake/tinycc.cmake` is the tracked integration entry point.  It defines
@@ -58,6 +59,17 @@ Results on 2026-12-03: configure **passed**, build **passed** (23 Ninja steps on
 - The build uses `ONE_SOURCE=1`, `TCC_TARGET_X86_64`, `TCC_TARGET_PE`, and
   `CONFIG_TCC_PREDEFS=0`.  The last setting deliberately reads vendored
   `include/tccdefs.h` directly and avoids a host `c2str` generation step.
+
+### A3 patch notes: `#line` numbering
+
+- Upstream set `file->line_num = n` while parsing `#line n`; consuming the
+  directive's newline then incremented it, so the following source line was
+  reported as `n + 1`. The A3 patch stores `n - 1` and preserves `total_lines`
+  accounting. With it, the required `#line 10 "fake_source.js"` maps the next
+  declaration to line 10, not 11.
+- This is one time-boxed A3 fix attempt. It fixes preprocessing/debug line
+  numbering only; no unwind, SEH, or ABI source changes were needed. The patch
+  has not yet been submitted upstream.
 
 ### Reproducible standalone build and test (Windows x64)
 
@@ -189,4 +201,60 @@ No upstream modification was needed for these results.
 
 ## PDB
 
-Pending A3.
+### A3 standalone smoke matrix
+
+The standalone project and its exact clean PowerShell configure/build/test
+commands are in `tests/pdb_smoke/README.md`. The essential commands are:
+
+```text
+cmake -S tests/pdb_smoke -B build/pdb_smoke -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-cl -DCMAKE_LINKER=lld-link
+cmake --build build/pdb_smoke --parallel 4
+ctest --test-dir build/pdb_smoke -C Debug --output-on-failure
+```
+
+On 2026-12-03 with clang-cl/lld-link/llvm-pdbutil 22.1.7, the pinned TinyCC,
+and cv2pdb 0.54, all eight checks passed. CTest also passed A2's `qn_tcc_mem`
+(9/9 tests total). No check is skipped or marked expected-failure.
+
+| # | Result | Evidence |
+|---|---|---|
+| 1 | PASS | `SymGetModuleInfo64` reported `SymType == SymPdb` (3) and the existing, matched `pdb_smoke.pdb` selected by `SymLoadModuleEx`. |
+| 2 | PASS | One byte inside the functions, `SymGetLineFromAddr64` returned `pdb_smoke.c:200` and `fake_source.js:10`, both displacement 1. |
+| 3 | PASS | Recursive `SymSearch` found all six required local names (`local_i`, `local_d`, `local_u`, `point_local`, `point_ptr`, `pair_local`; mask `0x3f`). |
+| 4 | PASS | `SymGetTypeInfo` exposed `Point.x`, `Point.y`, and `Point.tag` through both the direct local and pointer-to-struct local. |
+| 5 | PASS | `RtlLookupFunctionEntry` returned the correct module entry at the entry and entry+1 of all seven exported probe functions. |
+| 6 | PASS | A `StackWalk64` in the host callback walked through `stack_probe`, `check_stack_walk`, and reached `main`. |
+| 7 | PASS | Host `__try/__except` caught `0xE051A3` raised in the callback across `exception_probe`. |
+| 8 | PASS | The 16-byte two-64-bit-field `Pair16` matched clang-cl for a direct call/return and for a libtcc call to a clang-cl callback followed by a libtcc return. |
+
+### Integration facts and limitations
+
+- TinyCC implements `-g.pdb` by emitting DWARF and running `cv2pdb.exe`; it
+  does not write PDB itself. The standalone configure downloads the pinned
+  cv2pdb 0.54 ZIP into `build/pdb_smoke/` with SHA-256 verification. `-g.pdb`
+  must be set **before** `tcc_set_output_type`, because output setup allocates
+  the DWARF state only when debugging is already enabled. Reversing that order
+  crashed `tcc_debug_start` in the initial harness.
+- Eager DbgHelp loading is required for this test: with
+  `SYMOPT_DEFERRED_LOADS`, check 1 initially reported `SymDeferred` and the
+  stack walk lacked symbols. `SymEnumSymbolsForAddr` did not enumerate this
+  cv2pdb PDB's lexical locals; recursive `SymSearch` with
+  `SYMSEARCH_ALLITEMS` did.
+- At the exact entry address of a function following another function, the PDB
+  also has a row for the preceding function's closing line. The line check
+  deliberately probes at entry+1, where the declared logical line is correct.
+  D2 should account for this shared-boundary behavior when placing JS line
+  rows and should repeat the check on real qn DLLs.
+- `llvm-pdbutil dump -all` produces partial stdout but exits 1 with `PDB does
+  not contain the requested image section header type` for the cv2pdb 0.54
+  PDB. This is a diagnostic-reader limitation, not hidden as a passing
+  pdbutil invocation. Stable reproduction creates
+  `build/pdb_smoke/artifacts/pdbutil-dump.txt` (stdout),
+  `pdbutil-dump.txt.stderr.txt` (full stderr), and
+  `pdbutil-dump.txt.exitcode.txt` (numeric status). Rebuild target
+  `pdb_smoke_artifacts` to reproduce them; `dump -symbols` and `dump -types`
+  were also used successfully during diagnosis.
+- Check 8 establishes parity for the exercised 16-byte layout and both call
+  directions, not for every possible aggregate ABI. The PDB also degrades the
+  callback parameter's function-pointer type to `int**` in pdbutil output;
+  required named locals and `Point`/`Pair16` fields are present.
