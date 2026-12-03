@@ -2,7 +2,7 @@
 
 ## Current state
 
-Project startup is in progress. No implementation phase has started yet.
+Phase A is complete and tagged. Phase B is in progress; B1 is undergoing its second risky-merge validation cycle.
 
 ## Startup log
 
@@ -30,6 +30,13 @@ Project startup is in progress. No implementation phase has started yet.
 - Phase A opcode coverage and test262 compiled-share are not measurable yet because no native backend exists; mem/dll/stress modes were explicitly skipped as unavailable, not counted as passes.
 - Independent verifier's full check passed with zero high-severity findings. It reproduced one medium false-pass path and one missing-test-integration issue. **A7 merged** with nonzero reference-exit and empty-corpus hard failures, raw diagnostic artifacts, a 60-fixture floor, and mandatory Python tests in quick/full checks. Coordinator passed 16/16 Python tests and quick checks on branch and `main`; report: `reports/A7.md`. The final full Phase A rerun is now required before tagging.
 - **B1 started in parallel with the Phase A heavy gate** because its A1/A5 dependencies are merged. This keeps the critical path moving; any gate fixes will be integrated by rebasing B1 before its risky-merge review.
+
+## Phase A gate — passed
+
+- All Phase A tasks A1–A7 are `merged`. The independent verifier reported no high-severity findings; its medium/low harness findings were fixed by A7, and the final full `python scripts/check.py` passed afterward.
+- Final gate results: 16/16 Python tests, 13/13 CTest (including all eight PDB/ABI checks), 60/60 deterministic JS fixtures, exact 300/2000 sample generation, and 300/300 quick test262 identities. Full interp test262 checked 43,003 baseline identities with zero regressions across 82,224 variants.
+- Coverage table at the Phase A boundary: interpreter baseline 43,003 exact PASS identities; native opcode coverage and compiled-share are **N/A** because C1/D1 do not exist yet. mem/dll were explicitly unavailable, not treated as passes. No opcode family has been assigned beyond B1's dummy registry proof.
+- Deferred Phase A items: none. Later-phase native compilation, DLL generation and stress corpora remain future scope. Documented residual limitations: LLVM pdbutil cannot dump cv2pdb's missing image-section-header data (diagnostic exit 1 preserved); function-entry boundary rows and degraded callback pointer types require D2 follow-up. No known Phase A gate failure remains open.
 
 ## Phase B
 
