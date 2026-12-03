@@ -88,7 +88,9 @@ cmd.exe /d /s /c "`"$vcvars`" >nul && set" | ForEach-Object {
 $env:PATH = "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;$env:PATH"
 Remove-Item -Recurse -Force build\tcc -ErrorAction SilentlyContinue
 cmake -S build\tcc-harness -B build\tcc -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Debug
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 cmake --build build\tcc --parallel 4
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 ```
 
 Products:

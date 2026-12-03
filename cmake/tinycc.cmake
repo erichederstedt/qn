@@ -155,7 +155,9 @@ foreach(_qn_tcc_def IN LISTS _qn_tcc_import_defs)
 endforeach()
 
 add_custom_command(
-    OUTPUT "${QN_TINYCC_BINARY_DIR}/runtime.stamp" ${_qn_tcc_runtime_outputs}
+    OUTPUT "${QN_TINYCC_BINARY_DIR}/runtime.stamp"
+        "${QN_TINYCC_RUNTIME_DIR}/lib/libtcc1.a"
+        ${_qn_tcc_runtime_outputs}
     COMMAND "${CMAKE_COMMAND}" -E make_directory
         "${QN_TINYCC_RUNTIME_DIR}/include"
         "${QN_TINYCC_RUNTIME_DIR}/lib"
@@ -187,7 +189,9 @@ add_custom_command(
     COMMAND_EXPAND_LISTS
 )
 add_custom_target(qn_tcc_runtime ALL
-    DEPENDS "${QN_TINYCC_BINARY_DIR}/runtime.stamp" ${_qn_tcc_runtime_outputs}
+    DEPENDS "${QN_TINYCC_BINARY_DIR}/runtime.stamp"
+        "${QN_TINYCC_RUNTIME_DIR}/lib/libtcc1.a"
+        ${_qn_tcc_runtime_outputs}
 )
 
 if(BUILD_TESTING)
