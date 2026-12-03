@@ -2,6 +2,12 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — Hold the Phase B tag on a strict-policy false pass
+
+The original 930 mem/dll counts measure calls **seen by the B1 hook**, not all interpreter activations. The 59 `generator` reasons in that corpus run are module initialization calls; initial generator/async object calls took a different path. B4 must count/deny each such activation once in native modes without routing saved frames to native code or counting each resume. Its success is required even if normal non-strict output was already identical.
+
+Use the execution grammar for the primary decode sweep and retain the forced-Script coverage separately (B5). Fix registry removal/empty/multi-family handling before integrating C1 (B6). Leave C1 developing in isolation; do not tag a tree containing unreviewed C code to close Phase B. Schedule CLI aliases together when all runtime and debug options exist (D5); environment variables remain the supported Phase B interface.
+
 ## 2026-12-03 — What the B2 decoder proves
 
 - For compiler-produced bytecode the decoder uses the pinned final opcode table, resolves jump targets to instruction boundaries, and requires consistent depths and control markers at merges and an exact match to `b->stack_size`. The result is a whole-function analysis. Reject a function with an unsized instruction rather than manufacturing a depth; C1 must not emit it.

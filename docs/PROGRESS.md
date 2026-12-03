@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase A is complete and tagged. B1–B3 are merged. The Phase B gate is open; C1 is running separately on the memory emitter/driver.
+Phase A is complete and tagged. B1–B3 are merged. The Phase B tag is held for gate fixes B4–B6. C1 continues separately on the memory emitter/driver.
 
 ## Startup log
 
@@ -58,7 +58,7 @@ Phase A is complete and tagged. B1–B3 are merged. The Phase B gate is open; C1
 - **B2 merged (`12287f99`).** The independent reviewer approved `942baff7`: both I/O and traversal findings closed, no new finding in the fix. Coordinator branch quick/full passed; all 2,191 per-input records exactly matched the original verified run. Post-merge `main` passed 26 Python tests, 22/22 CTests, 60/60 raw JS fixtures and all 300 baseline identities in each mode. `reports/B2.md` records both attempts. The four functions with unsized dead bytecode still reject safely.
 - **Upstream observation (medium, not reproduced):** the reviewer identified a possible ambiguity over who releases a buffer when typed-array construction fails in quickjs-ng's bytes-module loader. It follows a *successful* read and is distinct from the fixed incomplete-read path. Track for upstream ownership review; no vendored change or claim of B2 coverage for this case. No leak was reported in the tested paths.
 
-## Phase B gate — open
+## Phase B gate — fixes in progress
 
 - All three Phase B tasks are merged. The coordinator runs the full check on `main`; a fresh verifier reviews the complete `phase-A-done..main` change. Do not tag from a worker's check. For test262, the stock runner does not emit a function denominator. The only Phase B native installers are hand-written C tests, not functions compiled by the suite.
 - **Coordinator full gate check passed on `main` (`10d68ab7`).** 26 Python tests, 22 CTests, all 60 fixtures, and 0/122 upstream errors in mem and dll. Quick test262: 300/300 identities in each mode. Full interp and mem each preserved 43,003 baseline passes (48,773 selected; 82,224 variants; 34 failing identities and 5,736 configured skips). DLL sample: 1,998 baseline passes preserved out of 2,000 identities, 3,847 variants. No baseline regressions. The D3 stress corpus is absent, not a pass; full mode requested lint but there is no generated C in Phase B.
@@ -70,7 +70,11 @@ Phase A is complete and tagged. B1–B3 are merged. The Phase B gate is open; C1
 | mem | 60/60 | 0 / 0 | 930: 871 `no_native`, 59 `generator` | uninstrumented / uninstrumented |
 | dll | 60/60 | 0 / 0 | 930: 871 `no_native`, 59 `generator` | uninstrumented / uninstrumented |
 
-Generated-function share on test262 is zero by construction at this boundary, **not** a measured ratio with 43,003 tests as its denominator. Remaining gate condition: independent phase-wide review and disposition of findings.
+Generated-function share on test262 is zero by construction at this boundary, **not** a measured ratio with 43,003 tests as its denominator. The fallback counts in the table are the old hook's observations, not all coroutine activations.
+
+- **Independent gate review: hold, no high findings.** Strict async eval ran bytecode and produced an observable result while reporting zero fallbacks. The 59 `generator` counts above are module initializers, not proof of generator-body accounting. **B4 started** for initial coroutine strict/counting and the negative-unsigned threshold wraparound. Resumes must remain interpreted. The gate reviewer also verified the mirrored patch, refined exception PC, serialization exclusion of native pointers, baseline identity semantics, and all 2,191 input records.
+- **B5 started:** default qjs executed 59/60 corpus files as modules, while B2's primary sweep forced scripts. Independent auto-decode preserved 216/1 counts, but checked different root bytecode. Align the primary grammar and retain separate supplemental script coverage.
+- **B6 started:** remove stale registry entries on incremental family deletion, emit valid empty dispatch C, and make the B1 dummy proof tolerate other registered opcodes. Do not merge C1 into the gate snapshot. The remaining low findings are dispositioned: B1's focused policy-test scope exception is recorded; D5 schedules CLI equivalents for the `QN_*` runtime controls. No tag until the fixes and final full/independent gate are green.
 
 ## Phase C
 
