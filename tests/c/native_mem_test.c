@@ -579,6 +579,44 @@ static void missing_opcode(void)
     puts("isolated OP_add absent: 42 on both calls, no installed entry");
 }
 
+static void source_artifact(bool collision)
+{
+    JSRuntime *rt;
+    JSContext *ctx = new_context(&rt);
+    JSValue fn = make_function(ctx, "function sourceAdd(a,b){return a+b}");
+    JSValue args[] = { js_int32(41), js_int32(1) };
+    assert(qn_policy_keep_c_enabled() && qn_policy_lint_enabled());
+    if (collision) {
+        /* Reserve the first name for this process before it compiles anything,
+         * just as a retained artifact with a recycled PID would do. */
+        const char sentinel[] = "int retained_source_sentinel(void) { return 271; }\r\n";
+        const char *dir = getenv("QN_DIR");
+        char path[MAX_PATH];
+        FILE *old;
+        int n;
+        assert(dir && *dir && qn_policy_strict_enabled());
+        n = snprintf(path, sizeof(path), "%s\\qn_%lu_1.c", dir, GetCurrentProcessId());
+        assert(n > 0 && n < sizeof(path));
+        old = fopen(path, "wbx");
+        assert(old && fwrite(sentinel, 1, sizeof(sentinel) - 1, old) == sizeof(sentinel) - 1);
+        assert(!fclose(old));
+        check_int(ctx, call(ctx, fn, 2, args), 42);
+        check_entry(fn);
+        puts("retained-name collision: generated, linted and called through a fresh name");
+    } else {
+        /* QN_DIR is itself a regular file, so a new serial cannot help. */
+        int i;
+        for (i = 0; i < 2; i++) {
+            check_int(ctx, call(ctx, fn, 2, args), 42);
+            check_rejected(fn, QN_FB_SOURCE_IO, QN_NO_INDEX);
+        }
+        puts("source I/O failure: correct fallback and no installed entry");
+    }
+    JS_FreeValue(ctx, fn);
+    JS_FreeContext(ctx);
+    JS_FreeRuntime(rt);
+}
+
 static unsigned __stdcall worker(void *opaque)
 {
     JSRuntime *rt;
@@ -653,6 +691,8 @@ int main(int argc, char **argv)
             negative();
         else if (!strcmp(argv[1], "missing_opcode"))
             missing_opcode();
+        else if (!strcmp(argv[1], "source_collision") || !strcmp(argv[1], "source_io"))
+            source_artifact(!strcmp(argv[1], "source_collision"));
         else if (!strcmp(argv[1], "workers"))
             workers();
         else {

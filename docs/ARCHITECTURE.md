@@ -177,7 +177,9 @@ for the exact registration and merge convention.
   but memory code is linked `-nostdlib`. `QN_KEEP_C=1` saves `.c` files to
   `QN_DIR` (default `%TEMP%\qn\<pid>`). `QN_LINT=1` runs real `clang-cl`
   syntax checking with `/W4 /WX /TC -fsyntax-only` and rejects failures.
-  Lint artifacts are removed unless requested. DLLs, PDBs, source mapping
+  An exclusive create retries with a fresh serial if a retained name
+  already exists; other source I/O failures reject before entry. Lint
+  artifacts are removed unless requested. DLLs, PDBs, source mapping
   directives and debug-level integration are not emitted by C1.
 
 ## Statistics and strict tests

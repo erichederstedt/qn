@@ -4,17 +4,23 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from qn_common import find_leaks
 from qn_js_stats import parse_stats
 
 
-def run(scenario, mode="mem", *, stats=True, strict=True, lint=True, threshold=0):
+def run(scenario, mode="mem", *, stats=True, strict=True, lint=True, threshold=0,
+        source_dir=None, keep=False):
     env = dict(os.environ)
     env.update(QN_MODE=mode, QN_THRESHOLD=str(threshold), QN_STRICT=str(int(strict)),
                QN_STATS=str(int(stats)), QN_LINT=str(int(lint)), QN_DUMP="0")
     env.setdefault("QN_DIR", str(Path(sys.argv[2]) / "qn-mem-test"))
+    if source_dir is not None:
+        env["QN_DIR"] = str(source_dir)
+    if keep:
+        env["QN_KEEP_C"] = "1"
     try:
         proc = subprocess.run([sys.argv[1], scenario], env=env, capture_output=True, timeout=30)
     except subprocess.TimeoutExpired as exc:
@@ -102,6 +108,32 @@ def rejected_opcode():
     print("unsupported_opcode=2; fallback_opcode.add=2")
 
 
+def source_artifacts():
+    with tempfile.TemporaryDirectory(prefix="qn-artifacts-", dir=sys.argv[2]) as local:
+        directory = Path(local)
+        stats = counters(run("source_collision", source_dir=directory, keep=True),
+                         compiled=1, attempts=1, calls=1, exceptions=0, fallbacks=0)
+        assert stats["compiled_opcodes"].get("add") == 1, stats
+        assert stats["fallback_opcodes"] is None, stats
+        files = sorted(directory.glob("qn_*.c"))
+        assert len(files) == 2, files
+        old, fresh = files
+        assert old.name.endswith("_1.c") and fresh.name == old.name[:-3] + "2.c", files
+        assert old.read_bytes() == b"int retained_source_sentinel(void) { return 271; }\r\n"
+        assert b"JSValue qn_entry(" in fresh.read_bytes()
+        print("retained bytes unchanged; the fresh source contains qn_entry")
+
+        blocked = directory / "not-a-directory"
+        blocked.write_bytes(b"not a directory\n")
+        proc = run("source_io", strict=False, source_dir=blocked, keep=True)
+        stats = counters(proc, compiled=0, attempts=1, calls=0, exceptions=0, fallbacks=2)
+        assert stats["fallback_reasons"]["source_io"] == 2, stats
+        assert stats["fallback_opcodes"] is None and stats["compiled_opcodes"] is None, stats
+        assert proc.stderr.count(b"cannot write generated C in QN_DIR") == 1, proc.stderr
+        assert blocked.read_bytes() == b"not a directory\n"
+        print("source_io=2; one diagnostic, original bytes unchanged")
+
+
 def workers():
     counters(run("workers", lint=os.environ.get("QN_LINT") == "1"),
              compiled=4, attempts=4, calls=12, exceptions=0, fallbacks=0)
@@ -116,4 +148,4 @@ def threshold():
 if __name__ == "__main__":
     {"focused": focused, "rejected": rejected, "workers": workers,
      "threshold": threshold, "catchable": catchable, "uncatchable": uncatchable,
-     "rejected_opcode": rejected_opcode}[sys.argv[3]]()
+     "rejected_opcode": rejected_opcode, "source_artifacts": source_artifacts}[sys.argv[3]]()
