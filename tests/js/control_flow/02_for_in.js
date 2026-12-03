@@ -1,0 +1,16 @@
+const proto = { inherited: "p", 4: "four" };
+Object.defineProperty(proto, "hidden", { value: 0, enumerable: false });
+const obj = Object.create(proto);
+obj.b = 2;
+obj[2] = "two";
+obj.a = 1;
+obj.inherited = "own";
+const keys = [];
+for (const key in obj) keys.push(key);
+console.log(keys.join(","));
+const own = [];
+for (const key in obj) if (Object.hasOwn(obj, key)) own.push(`${key}=${obj[key]}`);
+console.log(own.join(","));
+const arrayKeys = [];
+for (const key in ["x", , "z"]) arrayKeys.push(key);
+console.log(arrayKeys.join(","));

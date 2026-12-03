@@ -1,0 +1,15 @@
+const global = /a/g;
+console.log(global.exec("aba").index, global.lastIndex);
+console.log(global.exec("aba").index, global.lastIndex);
+console.log(global.exec("aba"), global.lastIndex);
+global.lastIndex = 0;
+console.log(global.test("aba"), global.lastIndex, global.test("aba"), global.lastIndex);
+const sticky = /a/y;
+sticky.lastIndex = 0;
+console.log(sticky.exec("aba").index, sticky.lastIndex);
+console.log(sticky.exec("aba"), sticky.lastIndex);
+sticky.lastIndex = 2;
+console.log(sticky.test("aba"), sticky.lastIndex);
+const nonGlobal = /a/;
+nonGlobal.lastIndex = 100;
+console.log(nonGlobal.exec("aba").index, nonGlobal.lastIndex);
