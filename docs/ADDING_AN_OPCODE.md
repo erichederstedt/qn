@@ -162,12 +162,13 @@ $env:QN_THRESHOLD = "0"
 $env:QN_LINT = "1"
 ctest --test-dir build -R '^qn_mem\.' --output-on-failure
 # If you staged a self-contained strict JS corpus, run it explicitly:
-python scripts/run_js_tests.py --modes interp,mem --tests build/strict-<family>
+python scripts/run_js_tests.py --modes interp,mem --tests build/strict-consts
 Remove-Item Env:QN_LINT
 python scripts/check.py --quick
 ```
 
-Replace `<family>` with the actual staged directory name. `QN_KEEP_C=1`
+Use the directory you actually staged in place of `build/strict-consts`.
+`QN_KEEP_C=1`
 keeps C for debugging; `QN_STATS=1` displays installs, native calls,
 fallback reasons and opcode counts, and `QN_DUMP=1` prints bytecode.
 Leave diagnostics off for raw stream comparisons except as enabled by the

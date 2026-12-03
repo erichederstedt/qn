@@ -154,8 +154,9 @@ for the exact registration and merge convention.
 
 `QN_STATS=1` writes a separate stderr trailer. Counters aggregate runtimes
 and are atomic, not a transactional snapshot. `compile_attempts` counts
-first-time eligible memory preparation attempts, including preflight
-rejections; `compile_time_ms` is cumulative elapsed milliseconds for these
+preparations of an eligible empty memory cache, including preflight
+rejections and recompilations after an explicit clear; `compile_time_ms` is
+cumulative elapsed milliseconds for these
 attempts (including compiler lock wait and optional lint). Cached rejection
 or reuse does not add attempts. `compiled_functions` is the B1 unique install
 count and can include hand entries. `native_calls` counts completed entries,
