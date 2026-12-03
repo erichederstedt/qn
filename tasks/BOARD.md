@@ -13,3 +13,7 @@
 | B2 | review | B | B1 | ★ Decoder + analysis |
 | B3 | merged | B | B1 | Differential runner with modes |
 | C1 | todo | C | B2 | ★ Emitter framework + memory driver + first opcodes |
+| D1 | todo | D | C1 | ★ DLL driver |
+| D2 | todo | D | D1 | ★ PDBs, JavaScript lines and named locals |
+| D3 | todo | D | D1 | ABI, reentrancy and DLL stress |
+| D4 | todo | D | D2 | DbgHelp checks on real qn DLLs |

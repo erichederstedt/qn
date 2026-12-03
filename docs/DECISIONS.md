@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — Prove memory compilation separately from DLL support
+
+C1 will test strict native execution on an explicitly selected `interp,mem` pair or a real JS function in a focused native CTest. A global corpus annotation already applies to **all** selected native modes; changing its meaning or quietly skipping `dll` until D1 would weaken the differential check. The shared corpus must continue to match in every mode. C1 owns the minimum policy/build and code-lifetime integration needed for a real memory driver; D1 owns the DLL path and must show calls into an actual loaded module.
+
 ## 2026-12-03 — JS parity and statistics are separate measurements (B3)
 
 Compare qjs's stdout, stderr and exit code against each requested qn-run mode with statistics disabled and threshold zero. Use separate `QN_STATS=1` invocations for each fixture in differential runs, including an interpreter-mode control. Require a valid stderr statistics trailer; a missing probe is a failure, not zero compilations. On strict fixtures, a fallback still fails the test even if JS catches the exception.
