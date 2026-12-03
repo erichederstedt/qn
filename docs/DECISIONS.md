@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — Measure full-gate wall time without weakening the gate
+
+Finish the current run unchanged. Use its artifacts as C10's baseline; do not make someone wait hours to recreate timing data we already have. Compare bounded experiments at equal coverage and settings. Gate throughput is test infrastructure, not an invitation to optimize JS execution ahead of Phase I. Do not trade away a real lint failure, a variant, or an exact baseline check for a better time.
+
 ## 2026-12-03 — An ordinary native exception must preserve interpreter release timing (C1)
 
 The static depth at a failing helper identifies which values remain owned. It does **not** establish when to release them. The pin can invoke `Error.prepareStackTrace` before the catchable operand walk; an uncatchable interrupt instead reaches var-ref closure and forward frame cleanup. The candidate's generated reverse-free tail bypassed those distinctions. Keep the §8 C1 static per-depth exit, but transfer the actual live operands to the existing engine exception/teardown code to discharge ownership at the interpreter's point. This is ordinary exception propagation, not Phase E native handlers. Keep the fixed entry ABI, no post-entry replay and no duplicated unwinder. An existing helper ownership change requires an ABI version bump.

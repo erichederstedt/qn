@@ -24,6 +24,7 @@
 | C7 | todo | C | C1 | Objects and property access |
 | C8 | todo | C | C1 | Closures and captured variable references |
 | C9 | todo | C | C1 | Globals and declarations |
+| C10 | todo | C | C1 | Find and reduce the full test262 gate's long tail |
 | D1 | todo | D | C1 | ★ DLL driver |
 | D2 | todo | D | D1 | ★ PDBs, JavaScript lines and named locals |
 | D3 | todo | D | D1 | ABI, reentrancy and DLL stress |
