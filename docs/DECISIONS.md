@@ -2,6 +2,14 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — test262 and unified-check conventions
+
+- test262 is pinned at `5ef1e5723be95296f36afb0386676fed0205869c`, the exact gitlink in quickjs-ng v0.18.0. Codeload archive SHA-256: `d67ff29d7bcee3493f38b3ef54db068ea5ad6d5a67b67b3f505dfee581dd3879`; provenance is retained in `third_party/test262/QN_PROVENANCE.md`.
+- Fixed 300/2000-test samples are stratified by the first two directories below `test262/test`, proportionally allocated with minimum representation where possible, and stably ordered by SHA-256. The 300-test sample is a subset of the 2000-test sample; generation is deterministic and checked by quick mode.
+- The baseline is an exact interpreter pass-identity list, never a count-only approximation. Skips, failed chunks, malformed rows, count mismatches, timeouts and leaks cannot become passes; baseline updates are interp-only and atomic. A5 seeded 300 quick-sample passes; the coordinator expands this to the full suite at merge time.
+- test262 uses bounded parallel `run-test262 -f` chunks with per-chunk config `errorfile` entries. This avoids upstream Windows directory-progress hangs and CLI `-e` ownership problems without an engine patch.
+- Native capability is marked by `qn-run`, not by qjs/run-test262. Explicit requests for unavailable mem/dll modes fail non-zero; automatic all-mode runs clearly report them as skipped. QN_STATS is collected in a second native invocation so annotations cannot contaminate raw stdout/stderr differential comparisons.
+
 ## 2026-12-03 — PDB/ABI feasibility and native return ABI
 
 - A3 checks **1–8 all pass**: matched SymPdb, native and `fake_source.js` lines, six named locals, direct/pointer struct fields, RtlLookupFunctionEntry, stack walk through a DLL callback to `main`, SEH propagation across the DLL, and direct/callback 16-byte `Pair16` ABI parity. Therefore B1 keeps the default `JSValue`-returning native entry signature; no out-pointer workaround is required by A3 check 8.
