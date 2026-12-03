@@ -11,9 +11,10 @@ compilation and native calls are separate events.
    argument/stack checks and real frame setup, including var refs, the current
    stack frame and the callee realm. The B1 hook is after that setup. Generator
    resumes take the existing interpreter path, not this ordinary-frame hook.
-2. `qn_glue.inc` applies B1 policy. The low 31 bits of `qn_state` are a
-   saturating call count; the high bit counts each bytecode with an installed
-   entry once. At threshold `N` the first eligible call is `N+1`. A B1
+2. `qn_glue.inc` applies the ordinary B1 entry policy. The low 31 bits of
+   `qn_state` are a saturating call count; the high bit marks bytecode already
+   counted as installed. At threshold `N` the first eligible call is `N+1`. Thresholds
+   must be in `[0, 2147483646]`; minus-signed inputs are rejected. A B1
    hand-installed entry takes precedence. Generated entries currently require
    ordinary calls, including the usual `COPY_ARGV` variant. Constructor flags,
    bytecode-step tracing and insufficient remaining stack budget are per-call
@@ -39,7 +40,19 @@ compilation and native calls are separate events.
 There is no partially native function, OSR, deoptimization or interpreter call
 from an emitter failure. A native `call` opcode can call another function
 through normal `JS_CallInternal`; **that callee** independently follows
-ordinary policy.
+the entry policy for its class.
+
+B4 handles non-ordinary entries separately. In mem and dll, each initial
+generator, async-function (including `JS_EVAL_FLAG_ASYNC`), or
+async-generator class activation records one fallback at its class entry.
+Strict mode refuses synchronously, before allocating a saved frame or
+promise or running initializers or body code. A saved-frame resume stays
+interpreted without another policy check or count. The async bytecode
+wrapper for module linking has the ordinary bytecode class: the ordinary
+hook records `module_init` at linking, before executing the wrapper. Module
+evaluation and top-level-await resumes are not additional fallback events.
+These paths never attempt a C1 compilation. Interp neither refuses nor
+counts them.
 
 C1 registers integer/primitive/constant-pool pushes, simple arg/local
 get/put/set (including short forms), `add`, `sub`, `lt`, `add_loc`, normal
@@ -156,13 +169,14 @@ for the exact registration and merge convention.
 and are atomic, not a transactional snapshot. `compile_attempts` counts
 preparations of an eligible empty memory cache, including preflight
 rejections and recompilations after an explicit clear; `compile_time_ms` is
-cumulative elapsed milliseconds for these
-attempts (including compiler lock wait and optional lint). Cached rejection
-or reuse does not add attempts. `compiled_functions` is the B1 unique install
-count and can include hand entries. `native_calls` counts completed entries,
-including `native_exceptions`. `fallback.*` counts calls diverted before
-entry, including strict errors. `compiled_opcode.<name>` counts **static
-instruction occurrences** for each successful generated install, not
+cumulative elapsed milliseconds for these attempts (including compiler lock
+wait and optional lint). Cached rejection or reuse does not add attempts.
+`compiled_functions` is the B1 unique install count and can include hand
+entries. `native_calls` counts completed entries, including
+`native_exceptions`. Each fallback increments one `fallback.*` reason,
+including strict refusals that run no body. The printed `fallbacks` total is
+the sum of the same sampled reason rows. `compiled_opcode.<name>` counts
+**static instruction occurrences** for each successful generated install, not
 executions; `fallback_opcode.<name>` counts fallback calls with that known
 first blocker, including repeated calls to rejected bytecode. Unidentified
 failures, for example a TCC diagnostic, have no opcode row.
