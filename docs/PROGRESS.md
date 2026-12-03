@@ -8,3 +8,4 @@ Project startup is in progress. No implementation phase has started yet.
 
 - Created the repository skeleton, task-board format and initial Phase A task definitions (A1–A5).
 - Launched two isolated 60-second worker probes to establish concurrency and working-directory behavior before scheduling Phase A.
+- Defined Phase B tasks B1–B3 with dependencies and isolated ownership; they remain blocked until their Phase A/B prerequisites merge.
