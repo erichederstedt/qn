@@ -2,6 +2,13 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — Engine and toolchain pin
+
+- quickjs-ng is pinned to release **v0.18.0**, commit `d7215b0ad3fc2c562e8317fd9bca058fd4863804`, vendored byte-for-byte from the release archive (SHA-256 `28bcd89aa3683fd2a946537e5ce3f11cc46b5cbf3383c7561aaef3df5ff9f1dd`). No engine submodule or source modifications were introduced in A1.
+- Root CMake owns `/Zi`, `/DEBUG`, install defaults and CTest integration. quickjs-ng's `qjs` target uses `ENABLE_DUMPS`; leak checks cover API, upstream JS suite and CLI teardown.
+- Builds use the VS 2022 x64 developer environment, clang-cl/lld-link 22.1.7, CMake 4.2.1 and Ninja 1.13.2. Ninja was installed per-user non-interactively; no admin action was needed. Exact versions and commands live in `docs/NOTES.md` §Toolchain.
+- Upstream `.gitmodules` metadata is retained as release metadata only; test262 is separately pinned and vendored by A5.
+
 ## 2026-12-03 — A4 corpus conventions
 
 - A4 validation used the official quickjs-ng **v0.18.0** Windows x64 binary (SHA-256 `FF03398D74EA6E6BD3A8E58058F7003225ABCAC229D7D57775B7AAAE812A49C7`), stored only in ignored output. A1 independently pins the source release used by the project.
