@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase A is complete and tagged. B1–B3 and B6 are merged. B4 (strict policy) and B5 (decode grammar) remain before the final Phase B gate. C1 has a partial report under review on its own branch.
+Phase A is complete and tagged. B1–B3, B5 and B6 are merged. B4 (initial coroutine strict policy) remains before the final Phase B gate. C1 is integrating its memory emitter in an isolated worktree.
 
 ## Startup log
 
@@ -78,9 +78,11 @@ Generated-function share on test262 is zero by construction at this boundary, **
 - **B6 in review.** The worker reproduced stale generated output, then verified removal/re-addition against all three production registries without a clean. The empty table compiled and the dummy hook passed with another opcode at slot zero. Coordinator rebase and quick checks follow.
 - **B6 merged (`ad4b857f`).** The coordinator reproduced the three incremental registry tests and four hook tests with a real second opcode registration. Quick passed on the rebased branch and on `main`: 29 Python tests, 22 CTests, 60/60 fixtures, zero baseline regressions in the quick sample. `reports/B6.md`.
 - **B5 in review.** The worker reports 59 qn modules and one script in the primary execution-grammar pass; the 60 separate forced-Script results still match B2. Primary totals remain 7,333/4 functions across 2,191 identities. Gate checks still pending.
+- **B5 merged (`e8d583bd`).** The coordinator confirmed all 2,191 primary identities, the 59/1 qn grammar split, all 2,131 non-qn records and all 60 supplemental Script rechecks against the original data. The arithmetic probe actually changes from three module blocks to one script block. Branch and `main` quick checks passed: 29 Python tests, 22 CTests, 60/60 fixtures and zero quick-sample baseline regressions. Report: `reports/B5.md`.
 
 ## Phase C
 
 - Clarified C1's memory-driver, policy and cleanup ownership and how to prove native `mem` execution without weakening the existing `dll` differential check. Defined D1–D4 with their actual dependencies; no Phase D work is running. Family assignments remain pending C1's registry and measured blocker opcodes.
 - **C1 started** on B2's successful whole-function analysis. It must demonstrate actual generated memory entries, preserve B1's by-value ABI and shared teardown, and leave unsupported functions and DLL mode interpreting. Its worktree is isolated from the Phase B gate.
 - **C1 partial report (branch only, `8ccfb9e4`).** Focused strict memory execution with lint recorded 10 installs, 19 native calls (7 exceptional) and zero fallback; addition/loop/call returned 42/17/11. All 61 differential programs matched, but the old-base quick check failed three singleton registry assertions. B6 fixes those assertions. C1 must integrate the generated prelude with B6's rule, preserve duplicate protection, pass full acceptance, and receive independent review of refcounts, code lifetime, PC updates, ABI and both guides. No Phase C code is in `main`.
+- **C1 integration follow-up.** The coordinator is rebasing onto the merged B5/B6 tree. The worker will integrate the generator, typed helper fixture and unique opcode adapters without weakening B6's tests. A separate verifier is reviewing the pre-integration native code and guides; the final B4 engine/counter integration and Phase B tag are still ahead.
