@@ -7,7 +7,7 @@
 | A3 | merged | A | A2 | ★ PDB risk check |
 | A4 | merged | A | none | Initial JS test corpus |
 | A5 | merged | A | A1 | test262 + check scripts |
-| B1 | todo | B | A1, A5 | ★ Engine hook + glue skeleton |
+| B1 | running | B | A1, A5 | ★ Engine hook + glue skeleton |
 | B2 | todo | B | B1 | ★ Decoder + analysis |
 | B3 | todo | B | B1 | Differential runner with modes |
 | C1 | todo | C | B2 | ★ Emitter framework + memory driver + first opcodes |
