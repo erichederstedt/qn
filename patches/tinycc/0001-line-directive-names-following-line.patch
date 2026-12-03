@@ -1,0 +1,17 @@
+diff --git a/third_party/tinycc/tccpp.c b/third_party/tinycc/tccpp.c
+index 538fa05..8bcc6dd 100644
+--- a/third_party/tinycc/tccpp.c
++++ b/third_party/tinycc/tccpp.c
+@@ -1938,8 +1938,10 @@ ST_FUNC void preprocess(int is_bof)
+             skip_to_eol(c);
+         }
+         if (file->fd > 0)
+-            total_lines += file->line_num - n;
+-        file->line_num = n;
++            total_lines += file->line_num - (n - 1);
++        /* The directive names the line following it, not the directive itself.
++         * preprocess() advances line_num once while consuming that newline. */
++        file->line_num = n - 1;
+         break;
+ 
+     case TOK_ERROR:
