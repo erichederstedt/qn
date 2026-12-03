@@ -2,6 +2,12 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — Multiline test262 failure records
+
+- run-test262 error files are records, not guaranteed single-line rows. Blank/whitespace-only lines have no structural meaning; arbitrary non-header exception text is accepted only after a valid error header.
+- Any continuation beginning `test262/test/` must still be a valid header. This prevents malformed/error-looking headers from being smuggled through as exception text. Orphan continuations, invalid identities, unknown selected tests, header/variant count mismatches, exit mismatches, leaks and missing output remain hard failures.
+- A6 added nine focused tests and a real multiline Function.prototype.toString reproduction. Atomic baseline semantics remain unchanged.
+
 ## 2026-12-03 — test262 and unified-check conventions
 
 - test262 is pinned at `5ef1e5723be95296f36afb0386676fed0205869c`, the exact gitlink in quickjs-ng v0.18.0. Codeload archive SHA-256: `d67ff29d7bcee3493f38b3ef54db068ea5ad6d5a67b67b3f505dfee581dd3879`; provenance is retained in `third_party/test262/QN_PROVENANCE.md`.
