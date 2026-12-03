@@ -7,6 +7,71 @@ import sys
 import tempfile
 
 
+def test_locked_reads(cwd, run):
+    import msvcrt
+
+    # One full read, followed by a locked range. Both the prefix and the
+    # whole file compile, so treating a read error as EOF can false-pass.
+    boundary = 8192
+    root = cwd / "locked-root.js"
+    dep = cwd / "locked-dep.js"
+    mod = cwd / "locked-import.js"
+    root.write_bytes(b"function prefix() {}\r\n".ljust(boundary, b" ")
+                     + b"/* binary \x1a marker */\r\nfunction tail() {}\r\n")
+    dep.write_bytes(b"export const prefix = 1;\r\n".ljust(boundary, b" ")
+                    + b"export const tail = 2;\r\n")
+    mod.write_bytes(b"import { prefix } from './locked-dep.js';\r\n"
+                    b"export function root() { return prefix; }\r\n")
+
+    for mode, entry, locked, success, failure in (
+        ("--script", root, root, b"script ok 3 0", b"unknown io_error 0 0"),
+        ("--module", mod, dep, b"module ok 2 0", b"module dependency_error 0 0"),
+    ):
+        with locked.open("r+b", buffering=0) as f:
+            length = f.seek(0, os.SEEK_END) - boundary
+            f.seek(boundary)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, length)
+            try:
+                rejected = run("--decode-only", mode, entry.name)
+            finally:
+                f.seek(boundary)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, length)
+        unlocked = run("--decode-only", mode, entry.name)
+        assert unlocked.returncode == 0 and not unlocked.stderr, unlocked
+        assert unlocked.stdout.splitlines() == [b"qn-decode-result 0 " + success], unlocked
+        assert rejected.returncode == 1, rejected
+        assert rejected.stdout.splitlines() == [b"qn-decode-result 0 " + failure], rejected
+
+
+def test_rejected_parent(cwd, run):
+    # The pinned compiler leaves a dead undefined in this generator's
+    # try/finally. Its child is in the rejected function's own constant pool.
+    (cwd / "rejected-parent.js").write_text(
+        '''const trace = [];
+function* rejectedParent() {
+  function visitedChild(y) { return y + 1; }
+  try {
+    const x = yield "a";
+    yield x;
+    return "inner-return";
+  } finally {
+    trace.push("inner-finally");
+  }
+}
+throw 'must not run';
+''',
+        encoding="utf-8",
+    )
+    result = run("--decode-only", "--script", "rejected-parent.js", dump=True)
+    assert result.returncode == 1, result
+    rejected, summary = result.stdout.splitlines()
+    assert rejected.startswith(b"qn-decode-reject 0 unreachable undefined "), result
+    assert summary == b"qn-decode-result 0 script analysis 2 1", result
+    assert b"nesting 1): rejectedParent" in result.stderr, result
+    assert b"rejectedParent: unreachable" in result.stderr, result
+    assert b"nesting 2): visitedChild" in result.stderr, result
+
+
 def main() -> None:
     exe = Path(sys.argv[1]).resolve()
     build = Path(sys.argv[2]).resolve()
@@ -60,6 +125,10 @@ def main() -> None:
         ], leaked_or_missing
         usage = run("--decode-only")
         assert usage.returncode == 2 and b"usage:" in usage.stderr, usage
+
+        if os.name == "nt":
+            test_locked_reads(cwd, run)
+        test_rejected_parent(cwd, run)
 
         # Exercise the normal (non-sweep) entry only to compare opt-in dump
         # against B1 execution output and status.

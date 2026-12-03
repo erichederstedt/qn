@@ -101,6 +101,10 @@ if(BUILD_TESTING)
             $<TARGET_FILE:qn-run> "${CMAKE_CURRENT_BINARY_DIR}"
     )
     add_test(
+        NAME qn_decode.counts
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/c/decode_sweep_test.py"
+    )
+    add_test(
         NAME qn_decode.sweep
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/decode_sweep.py"
             --qn-run $<TARGET_FILE:qn-run> --report "${CMAKE_CURRENT_BINARY_DIR}/decode-sweep.json"

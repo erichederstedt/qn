@@ -35,18 +35,18 @@ _REJECT = re.compile(r"qn-decode-reject (\d+) ([a-z_]+) ([a-z0-9_-]+) (-?\d+)")
 
 # QuickJS's stack-size pass ignores dead code it didn't eliminate. B2 does
 # not guess a depth for such bytes. Pin exceptions to individual functions'
-# diagnostics, not to an opcode or a whole suite.
+# diagnostics and total accepted/rejected counts, not to a whole suite.
 DEAD_BYTECODE = {
-    "tests/js/generators_async/02_generator_delegation.js": (
+    "tests/js/generators_async/02_generator_delegation.js": ((2, 1), (
         ("unreachable", "undefined", 77),
-    ),
-    "third_party/quickjs-ng/tests/test_language.js": (
+    )),
+    "third_party/quickjs-ng/tests/test_language.js": ((171, 2), (
         ("unreachable", "return_undef", 166),
         ("unreachable", "return_undef", 251),
-    ),
-    "third_party/test262/test/language/expressions/async-arrow-function/try-return-finally-reject.js": (
+    )),
+    "third_party/test262/test/language/expressions/async-arrow-function/try-return-finally-reject.js": ((3, 1), (
         ("unreachable", "undefined", 37),
-    ),
+    )),
 }
 
 # The pinned engine's test262_errors.txt already records a failure in both
@@ -116,18 +116,24 @@ def cases() -> list[Case]:
         if normalized_test_id(identity) != identity:
             raise ValueError(f"non-canonical test262 identity: {identity!r}")
         result.append(describe("test262", ROOT / "third_party" / identity))
+    missing = (DEAD_BYTECODE.keys() | {KNOWN_PARSER_MISMATCH}) - {case.path for case in result}
+    if missing:
+        raise ValueError(f"pinned exceptions not selected: {', '.join(sorted(missing))}")
     return result
 
 
-def classify(case: Case, reason: str, rejected: list[tuple[str, str, int]]) -> str:
+def classify(case: Case, reason: str, accepted: int, rejected: list[tuple[str, str, int]]) -> str:
+    counts = (accepted, len(rejected))
     if case.path in DEAD_BYTECODE:
-        if reason == "analysis" and tuple(sorted(rejected)) == DEAD_BYTECODE[case.path]:
+        if reason == "analysis" and (counts, tuple(sorted(rejected))) == DEAD_BYTECODE[case.path]:
             return "analysis_deferred"
-        # Fail on changes in the signature (even a fix) rather than silently
-        # treating an out-of-date exception as current.
+        # Fail on changes in the signature or counts rather than silently
+        # treating less traversal (or an out-of-date exception) as current.
         return "unexpected"
     if case.path == KNOWN_PARSER_MISMATCH:
-        return "parser_deferred" if reason == "ok" and case.negative == "parse" else "unexpected"
+        if reason == "ok" and case.negative == "parse" and counts == (3, 0):
+            return "parser_deferred"
+        return "unexpected"
     if case.negative in {"parse", "early"}:
         return "no_bytecode" if reason == "syntax_error" else "unexpected"
     return "accepted" if reason == "ok" else "unexpected"
@@ -167,7 +173,7 @@ def run_batch(exe: Path, batch: list[Case]) -> list[dict]:
                 or (actual_mode == "unknown" and reason in {"ok", "analysis", "syntax_error"})):
             raise ValueError(f"{case.path}: inconsistent status: {line!r}")
         records.append(dict(path=case.path, suite=case.suite, mode=actual_mode,
-                            negative=case.negative, result=classify(case, reason, rejected),
+                            negative=case.negative, result=classify(case, reason, accept_n, rejected),
                             reason=reason, accepted_functions=accept_n,
                             rejected_functions=reject_n, rejections=rejected))
         rejected = []
@@ -221,7 +227,8 @@ def main() -> int:
               f"functions accepted={accepted} rejected={rejected}")
     for row in records:
         if row["result"] not in {"accepted", "no_bytecode"}:
-            print(f"{row['result']} {row['path']}: {row['reason']} {row['rejections']}")
+            print(f"{row['result']} {row['path']}: {row['reason']} {row['rejections']}; "
+                  f"functions accepted={row['accepted_functions']} rejected={row['rejected_functions']}")
 
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(

@@ -35,12 +35,70 @@ static void decode_visit(void *opaque, const char *name, int nesting,
     }
 }
 
+/* JSLoadFileFunc contract: engine allocation, byte length excluding the NUL.
+ * Never pass a source prefix to the compiler if reading the file failed. */
+static uint8_t *decode_read_file(JSContext *ctx, size_t *out_len, const char *path)
+{
+    uint8_t chunk[8192], *buf = NULL;
+    size_t len = 0, capacity = 0;
+    int error = 0;
+    FILE *f;
+
+    *out_len = 0;
+    f = fopen(path, "rb");
+    if (!f)
+        return NULL;
+
+    for (;;) {
+        size_t n, needed;
+        errno = 0;
+        n = fread(chunk, 1, sizeof(chunk), f);
+        if (ferror(f) || (n < sizeof(chunk) && !feof(f))) {
+            error = errno ? errno : EIO;
+            break;
+        }
+        if (n > SIZE_MAX - len - 1) {
+            error = EOVERFLOW;
+            break;
+        }
+        needed = len + n + 1;
+        if (needed > capacity) {
+            uint8_t *next;
+            if (capacity <= SIZE_MAX / 2 && needed < capacity * 2)
+                needed = capacity * 2;
+            next = js_realloc(ctx, buf, needed);
+            if (!next) {
+                error = ENOMEM;
+                break;
+            }
+            buf = next;
+            capacity = needed;
+        }
+        memcpy(buf + len, chunk, n);
+        len += n;
+        if (feof(f))
+            break;
+    }
+
+    errno = 0;
+    if (fclose(f) && !error)
+        error = errno ? errno : EIO;
+    if (error) {
+        js_free(ctx, buf);
+        errno = error;
+        return NULL;
+    }
+    buf[len] = '\0';
+    *out_len = len;
+    return buf;
+}
+
 static JSModuleDef *decode_load_module(JSContext *ctx, const char *name,
                                        void *opaque, JSValueConst attributes)
 {
     /* Only compile source/read data. Unlike js_module_loader this never
      * opens a native library. No module linking, jobs, or evaluation. */
-    JSModuleDef *m = js_module_load(ctx, name, NULL, attributes, js_load_file);
+    JSModuleDef *m = js_module_load(ctx, name, NULL, attributes, decode_read_file);
     if (!m)
         *(bool *)opaque = true;
     return m;
@@ -98,7 +156,7 @@ static int decode_file(char *path, int flags, DecodeInput *input)
     ctx = JS_NewContext(rt);
     if (!ctx)
         goto done;
-    buf = js_load_file(ctx, &len, path);
+    buf = decode_read_file(ctx, &len, path);
     if (!buf) {
         perror(path);
         reason = "io_error";
