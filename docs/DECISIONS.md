@@ -2,6 +2,12 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — What the B2 decoder proves
+
+- For compiler-produced bytecode the decoder uses the pinned final opcode table, resolves jump targets to instruction boundaries, and requires consistent depths and control markers at merges and an exact match to `b->stack_size`. The result is a whole-function analysis. Reject a function with an unsized instruction rather than manufacturing a depth; C1 must not emit it.
+- Handler and `gosub` continuation seeds reproduce sizing, not executable transfers. A `ret` selects its actual caller's continuation; a coroutine resume edge describes shape, not a resumption implementation. Catch/iterator region slots describe **instruction entry**; they do not prove which values are still owned after a helper throws.
+- The engine adapter borrows real bytecode from compile-only roots and nested constant pools. It neither links nor evaluates modules. Report unavailable bytecode, rejected functions, known parser mismatches and actual native compilations separately. Neither successful analysis nor an interpreter call counts as native coverage.
+
 ## 2026-12-03 — A decode-only success requires the complete source
 
 The pinned quickjs-ng file helper can treat a stream read error as end-of-file and hand its caller a syntactically valid prefix. The B2 CLI must reject that case for both roots and dependencies; the normal qjs loader and the pinned parser need no change. Also pin the visited-function counts for the four documented sweep exceptions, along with their reasons. Correct depth analysis of the functions that were visited is not proof that all were visited.

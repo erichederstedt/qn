@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase A is complete and tagged. B1 and B3 are merged. B2 (decoder and analysis) is the remaining Phase B task and the dependency for C1.
+Phase A is complete and tagged. B1–B3 are merged. The Phase B gate is open; C1 is running separately on the memory emitter/driver.
 
 ## Startup log
 
@@ -55,7 +55,14 @@ Phase A is complete and tagged. B1 and B3 are merged. B2 (decoder and analysis) 
 - **B2 coordinator checks passed on `60385a90` (B2 + B3).** Quick and full checks passed 26 Python tests, 21 CTests and all 60 differential fixtures. Full interp and mem each preserved all 43,003 test262 baseline passes; dll preserved all 1,998 baseline passes in its 2,000-identity sample. The stress corpus does not exist until D3 and was explicitly skipped. Independently matched every sweep record to the tracked corpus/upstream files and the fixed 2,000 identities, including the four rejected functions; patch reverse-check passed. This is branch evidence, not the independent review or the Phase B gate on `main`.
 - **B2 reopened for a focused second attempt.** The independent verifier matched all 232,748 accepted instruction PCs against QuickJS's opcode and incoming depth, with equal maxima and no CFG, ownership or frame findings. It found a medium I/O false pass: both roots and static imports could be compiled from an incomplete read. A low accounting finding also let a missing nested function in a deferred file go unreported. The task now requires checked reads, root/import regressions and per-exception traversal counts. C1 is still blocked on the merge.
 - **B2 second attempt in review.** The worker demonstrated both I/O false passes before the fix and both error statuses afterward. Tests also cover all four pinned counts and a child of a rejected parent. Decoder output for the intact corpus is unchanged. The coordinator and original reviewer are rerunning acceptance on the rebased fix.
+- **B2 merged (`12287f99`).** The independent reviewer approved `942baff7`: both I/O and traversal findings closed, no new finding in the fix. Coordinator branch quick/full passed; all 2,191 per-input records exactly matched the original verified run. Post-merge `main` passed 26 Python tests, 22/22 CTests, 60/60 raw JS fixtures and all 300 baseline identities in each mode. `reports/B2.md` records both attempts. The four functions with unsized dead bytecode still reject safely.
+- **Upstream observation (medium, not reproduced):** the reviewer identified a possible ambiguity over who releases a buffer when typed-array construction fails in quickjs-ng's bytes-module loader. It follows a *successful* read and is distinct from the fixed incomplete-read path. Track for upstream ownership review; no vendored change or claim of B2 coverage for this case. No leak was reported in the tested paths.
 
-## Ahead of Phase C
+## Phase B gate — open
+
+- All three Phase B tasks are merged. The coordinator runs the full check on `main`; a fresh verifier reviews the complete `phase-A-done..main` change. Do not tag from a worker's check. For test262, the stock runner does not emit a function denominator. The only Phase B native installers are hand-written C tests, not functions compiled by the suite.
+
+## Phase C
 
 - Clarified C1's memory-driver, policy and cleanup ownership and how to prove native `mem` execution without weakening the existing `dll` differential check. Defined D1–D4 with their actual dependencies; no Phase D work is running. Family assignments remain pending C1's registry and measured blocker opcodes.
+- **C1 started** on B2's successful whole-function analysis. It must demonstrate actual generated memory entries, preserve B1's by-value ABI and shared teardown, and leave unsupported functions and DLL mode interpreting. Its worktree is isolated from the Phase B gate.
