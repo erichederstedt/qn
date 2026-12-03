@@ -253,10 +253,21 @@ int main(int argc, char **argv)
     if (anonymous_mode)
         return anonymous_strict_test();
 
-    assert(QN_DUMMY_OPS_FAMILY_REGISTERED == 1);
-    assert(qn_opcode_dispatch_count == 1);
-    assert(!strcmp(qn_opcode_dispatch[0].opcode, "OP_nop"));
-    assert(qn_opcode_dispatch[0].emit(NULL) == 0);
+    {
+        size_t nop_count = 0;
+        QnEmitOpcode *nop_emit = NULL;
+
+        assert(QN_DUMMY_OPS_FAMILY_REGISTERED == 1);
+        for (size_t i = 0; i < qn_opcode_dispatch_count; i++) {
+            if (!strcmp(qn_opcode_dispatch[i].opcode, "OP_nop")) {
+                nop_count++;
+                nop_emit = qn_opcode_dispatch[i].emit;
+            }
+        }
+        assert(nop_count == 1);
+        assert(nop_emit == qn_emit_dummy_nop);
+        assert(nop_emit(NULL) == 0);
+    }
 
     rt = JS_NewRuntime();
     assert(rt != NULL);
