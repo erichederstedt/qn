@@ -16,6 +16,14 @@
 | B5 | merged | B | B2, B3 | Decode the JS corpus in its execution grammar |
 | B6 | merged | B | B1 | Incremental registry and multi-family hook proof |
 | C1 | review | C | B2 | ★ Emitter framework + memory driver + first opcodes |
+| C2 | todo | C | C1 | Constants and literals |
+| C3 | todo | C | C1 | Locals, arguments and TDZ checks |
+| C4 | todo | C | C1 | Arithmetic, comparisons and type predicates |
+| C5 | todo | C | C1 | Control flow and operand-stack shuffles |
+| C6 | todo | C | C1 | Calls, construction, apply and argument arrays |
+| C7 | todo | C | C1 | Objects and property access |
+| C8 | todo | C | C1 | Closures and captured variable references |
+| C9 | todo | C | C1 | Globals and declarations |
 | D1 | todo | D | C1 | ★ DLL driver |
 | D2 | todo | D | D1 | ★ PDBs, JavaScript lines and named locals |
 | D3 | todo | D | D1 | ABI, reentrancy and DLL stress |
