@@ -15,12 +15,19 @@ Read any shared labels, macros and functions it dispatches to, through
 their success **and** failure exits. Check implicit operands and optimized
 variants; the JavaScript spelling alone doesn't tell you what ran.
 
-Use `qn-run --decode-only --auto path/to/fixture.js` to inspect the root
-and nested functions using the same qjs grammar selection as the B3 corpus
-runs. Use `--script` only to explicitly inspect forced Script bytecode,
-as in the supplemental decode sweep. In `QnInstruction`, use B2's decoded operands
-(including implicit short forms and sign extension), `depth`, `depth_out`,
-and `target`. Do not re-read little-endian bytecode in an emitter.
+Use `QN_DUMP=1` for the actual disassembly of the root and nested
+functions, with the same qjs grammar selection as the B3 corpus runs:
+
+```powershell
+$env:QN_DUMP = "1"
+.\build\tools\qn-run\qn-run.exe --decode-only --auto path/to/fixture.js
+Remove-Item Env:QN_DUMP
+```
+
+Use `--script` only to explicitly inspect forced Script bytecode, as in
+the supplemental decode sweep. In `QnInstruction`, use B2's decoded
+operands (including implicit short forms and sign extension), `depth`,
+`depth_out`, and `target`. Do not re-read little-endian bytecode in an emitter.
 An exception region or a finally/resume/iterator edge is not an ordinary
 transfer. Defer those changes to the task implementing the relevant
 runtime path.
@@ -89,16 +96,17 @@ For `add`, `left = depth - 2` gives the lower input slot. Emit
 `qn_emit_pc(e)` **before** the `H->add` call, store the owned result in
 `stk[left]`, and test its exception tag. Use `qn_emit_exception(e, left)`
 to declare the error edge, and format its returned depth as
-`goto qn_exception_<depth>;`. The cleanup frees only the surviving lower
-prefix; `add` already consumed both inputs. Do not re-use the old RHS or
-free the result slot on error. Use each helper's actual failure convention,
-including negative status returns.
+`goto qn_exception_<depth>;`. The handoff moves only the surviving lower
+prefix into the real operand buffer for shared engine cleanup; `add`
+already consumed both inputs. Do not re-use the old RHS or free the result
+slot on error. Use each helper's actual failure convention, including
+negative status returns.
 
 At branches use the decoded block/PC accessors, emit the opcode's explicit
 taken/jump edges, and preserve the interpreter's interrupt polling. The
 core emits the ordinary `NEXT` gotos. Finish zero-successor blocks with a
 return or a measured exception exit; never let a C label fall into another
-block or into cleanup by accident. Only `[0, depth_out)` remains live on
+block or into the handoff by accident. Only `[0, depth_out)` remains live on
 ordinary exits. New call-like operations that borrow mutable contiguous
 arguments can request statically sized `qn_argv` scratch with
 `qn_emit_need_argv`; consult `emit/calls.c` before sharing that logic.
@@ -110,14 +118,17 @@ arguments can request statically sized `qn_argv` scratch with
 - Do not release a frame buffer or own its lifetime. Use real arg/local
   slots, `set_value` ordering, and the same ref-count operations as the VM.
 - For each throwing path, inventory the values already consumed and the
-  owned values still live. The C1 shared cleanup accepts only a contiguous
-  live prefix. If real cleanup is more complicated, defer the opcode.
+  owned values still live. Transfer only the contiguous live prefix in
+  interpreter order; never free it ahead of engine exception handling. If
+  the real cleanup needs additional machinery, defer the opcode.
 - Write the bytecode PC before allocating, throwing, calling JS or
   doing effectful frees. Update at each relevant operation, including
   polls after choosing a branch. Do not reset the PC on error.
 - Read conversion and callback cases for reentry, twice-read locals,
-  mutable argv, and freeing a displaced value. On exception preserve the
-  pending value (including non-`Error` throws); do not retry in the VM.
+  mutable argv, and freeing a displaced value. For `call`, the callee and
+  current, not original, scratch argv survive on error. On exception
+  preserve the pending value (including non-`Error` throws); do not retry
+  in the VM.
 - Verify terminal success transfers the return value without a duplicate
   or a subsequent free. Keep shared interpreter teardown in charge of the
   frame and all frame-owned slots.
@@ -134,21 +145,32 @@ strict headers are:
 // qn: min-compiled=1
 ```
 
-They apply to **all selected native modes**. DLL generation is not available
-at C1. Until then, keep strict positives in a focused alternate corpus,
-copied under `build/strict-<family>/`, run with `--modes interp,mem`. Do
-not add those headers to the shared all-mode corpus for mem-only capability,
-remove them from existing tests, or treat a wrapper's fallback as native
-execution. Keep unannotated parity tests in the shared family directory.
+They apply to **all selected native modes**. Select `--modes interp,mem`
+for a focused alternate corpus under `build/strict-<family>/` only if
+every executed wrapper and function is eligible in the default B3 grammar.
+Copying a fixture or selecting only mem does **not** bypass B4's strict
+`module_init` refusal at module linking. Do not add mem-only strict
+headers to the shared all-mode corpus before DLL and module support,
+remove existing headers, or count wrapper fallback as native execution.
+Keep unannotated parity tests in the shared family directory.
 
-Even a top-level declaration wrapper can need globals, `fclosure` and
-other not-yet-supported opcodes. If the wrapper cannot be native, use a
-focused CTest like `tests/c/native_mem_test.c`: compile-only the wrapper,
-instantiate its real child bytecode function, call it under strict mem and
-compare to interp. Require an actual generated entry/native calls and the
-target opcode in stats. A successful decode or matching output alone
-proves neither. Use `JS_ABORT_ON_LEAKS` in a build with `ENABLE_DUMPS`, and
-exercise both normal and exceptional releases of owned strings/objects.
+Even a Script declaration wrapper can need globals, `fclosure` and other
+not-yet-supported opcodes. When the wrapper is ineligible (including
+module-init refusal), use a focused CTest like `tests/c/native_mem_test.c`:
+compile-only the wrapper, instantiate the real child bytecode function,
+and call it under strict mem with interpreter reference output. Require
+an actual generated entry/native calls and record how execution reaches
+each assigned opcode; a static install row, successful decode or matching
+output alone proves neither. Use `JS_ABORT_ON_LEAKS` in a build with
+`ENABLE_DUMPS`, and exercise normal and exceptional releases of owned values.
+
+Per [the task board](../tasks/README.md#phase-c-family-handoff), declare
+your compiled test target and `qn_family.<family>` CTest(s) in
+`tests/c/families/<family>/tests.cmake`. Your only shared root CMake change
+is an additive `include(...)` of that file in the test section. Run with
+`QN_THRESHOLD=0`, `QN_STRICT=1` in mem and `QN_LINT=1`; retain the interpreter
+comparison and leak checks. Do not edit the registry rules or another
+family's tests.
 
 ## 6. Run the checks
 
@@ -168,13 +190,15 @@ python scripts/run_js_tests.py --modes interp,mem
 $env:QN_THRESHOLD = "0"
 $env:QN_LINT = "1"
 ctest --test-dir build -R '^qn_mem\.' --output-on-failure
-# If you staged a self-contained strict JS corpus, run it explicitly:
+ctest --test-dir build -R '^qn_family\.consts' --output-on-failure
+# Only for an eligible strict corpus with no refused module wrapper:
 python scripts/run_js_tests.py --modes interp,mem --tests build/strict-consts
 Remove-Item Env:QN_LINT
 python scripts/check.py --quick
 ```
 
-Use the directory you actually staged in place of `build/strict-consts`.
+Substitute your family CTest name and, if applicable, the directory staged
+for its strict corpus.
 `QN_KEEP_C=1`
 keeps C for debugging; `QN_STATS=1` displays installs, native calls,
 fallback reasons and opcode counts, and `QN_DUMP=1` prints bytecode.
