@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — A decode-only success requires the complete source
+
+The pinned quickjs-ng file helper can treat a stream read error as end-of-file and hand its caller a syntactically valid prefix. The B2 CLI must reject that case for both roots and dependencies; the normal qjs loader and the pinned parser need no change. Also pin the visited-function counts for the four documented sweep exceptions, along with their reasons. Correct depth analysis of the functions that were visited is not proof that all were visited.
+
 ## 2026-12-03 — Prove memory compilation separately from DLL support
 
 C1 will test strict native execution on an explicitly selected `interp,mem` pair or a real JS function in a focused native CTest. A global corpus annotation already applies to **all** selected native modes; changing its meaning or quietly skipping `dll` until D1 would weaken the differential check. The shared corpus must continue to match in every mode. C1 owns the minimum policy/build and code-lifetime integration needed for a real memory driver; D1 owns the DLL path and must show calls into an actual loaded module.
