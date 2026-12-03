@@ -46,6 +46,7 @@ add_custom_command(
 add_custom_target(qn_registry_generate ALL DEPENDS ${QN_REGISTRY_OUTPUTS})
 add_dependencies(qjs qn_registry_generate)
 target_sources(qjs PRIVATE src/qn/qn_policy.c ${QN_EMIT_SOURCES})
+target_sources(qjs PRIVATE src/qn/qn_decode.c)
 target_include_directories(qjs PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/qn"
@@ -61,6 +62,7 @@ if(BUILD_TESTING)
     add_executable(qn_hook_test
         tests/c/hook_test.c
         src/qn/qn_policy.c
+        src/qn/qn_decode.c
         third_party/quickjs-ng/dtoa.c
         third_party/quickjs-ng/libregexp.c
         third_party/quickjs-ng/libunicode.c
@@ -88,6 +90,22 @@ if(BUILD_TESTING)
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/c/policy_test.py"
             $<TARGET_FILE:qn-run>
     )
+
+    add_executable(qn_decode_test tests/c/decode_test.c)
+    target_include_directories(qn_decode_test PRIVATE include src/qn)
+    target_link_libraries(qn_decode_test PRIVATE qjs)
+    add_test(NAME qn_decode COMMAND $<TARGET_FILE:qn_decode_test>)
+    add_test(
+        NAME qn_decode.cli
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/c/decode_cli_test.py"
+            $<TARGET_FILE:qn-run> "${CMAKE_CURRENT_BINARY_DIR}"
+    )
+    add_test(
+        NAME qn_decode.sweep
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/decode_sweep.py"
+            --qn-run $<TARGET_FILE:qn-run> --report "${CMAKE_CURRENT_BINARY_DIR}/decode-sweep.json"
+    )
+    set_tests_properties(qn_decode.sweep PROPERTIES TIMEOUT 240)
 
     add_test(NAME quickjs-ng.api COMMAND $<TARGET_FILE:api-test>)
     add_test(NAME quickjs-ng.lre COMMAND $<TARGET_FILE:lre-test>)

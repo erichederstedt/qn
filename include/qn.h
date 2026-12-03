@@ -66,6 +66,20 @@ int qn_try_native(JSContext *ctx, struct JSFunctionBytecode *b,
                   JSValueConst new_target, int argc, JSValueConst *argv,
                   int flags, JSValue *ret_val);
 
+struct QnDecoded;
+struct QnDecodeError;
+/* Called once per visited function, including uncalled nested functions.
+ * The name and analysis/error are borrowed for the duration of this call.
+ * Exactly one of analysis/error is non-null. */
+typedef void QnDecodeVisitor(void *opaque, const char *name, int nesting,
+                             const struct QnDecoded *analysis,
+                             const struct QnDecodeError *error);
+/* Borrow the result of JS_Eval(..., JS_EVAL_FLAG_COMPILE_ONLY). Walk the root
+ * script/module's constant-pool tree (not imported modules). Returns -1 on
+ * an invalid root, incomplete traversal, or any rejected function. */
+int qn_decode_compiled(JSContext *ctx, JSValueConst compiled,
+                       QnDecodeVisitor *visitor, void *opaque);
+
 /* B1 registry ABI.  Later emitter phases may replace the opaque context with
  * their real emitter state without changing the registration scanner. */
 typedef int QnEmitOpcode(void *opaque);

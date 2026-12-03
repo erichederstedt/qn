@@ -1,5 +1,7 @@
 /* Included at the end of quickjs.c so this bridge can use engine internals. */
 
+#include "qn_decode_engine.inc"
+
 #define QN_STATE_COUNT_MASK UINT32_C(0x7fffffff)
 #define QN_STATE_COMPILED   UINT32_C(0x80000000)
 
@@ -54,6 +56,7 @@ int qn_try_native(JSContext *ctx, JSFunctionBytecode *b,
         *ret_val = JS_ThrowInternalError(ctx, "qn: invalid native policy configuration");
         return 1;
     }
+    qn_decode_dump_on_call(ctx, b);
     if (qn_policy_mode() == QN_MODE_INTERP)
         return 0;
 

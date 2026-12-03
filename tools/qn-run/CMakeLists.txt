@@ -5,6 +5,7 @@ add_executable(qn-run
 )
 target_include_directories(qn-run PRIVATE
     "${PROJECT_SOURCE_DIR}/include"
+    "${PROJECT_SOURCE_DIR}/src/qn"
     "${PROJECT_SOURCE_DIR}/third_party/quickjs-ng"
 )
 target_compile_definitions(qn-run PRIVATE
