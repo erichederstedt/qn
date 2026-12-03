@@ -33,4 +33,4 @@ Project startup is in progress. No implementation phase has started yet.
 
 ## Phase B
 
-- B1 is implementing the minimal engine hook, shared teardown, registry generator, qn-run policy/statistics plumbing and hand-written native-entry hook test.
+- **B1 worker completed; status review.** It reports the fixed by-value native ABI, shared interpreter done/exception teardown, generator-resume fallback, generated registries, qn-run policy/statistics and hook tests. Quick checks passed interp/mem/dll with 15/15 CTest, 60/60 raw parity and 300 test262 identities/589 variants per mode; compiled counts remain zero with universal safe fallback. Full risky-merge check and independent verifier are pending. Report: `reports/B1.md` on `task/B1`.
