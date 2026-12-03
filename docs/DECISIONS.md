@@ -2,6 +2,13 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — PDB/ABI feasibility and native return ABI
+
+- A3 checks **1–8 all pass**: matched SymPdb, native and `fake_source.js` lines, six named locals, direct/pointer struct fields, RtlLookupFunctionEntry, stack walk through a DLL callback to `main`, SEH propagation across the DLL, and direct/callback 16-byte `Pair16` ABI parity. Therefore B1 keeps the default `JSValue`-returning native entry signature; no out-pointer workaround is required by A3 check 8.
+- TinyCC's global preprocessor `#line` accounting is corrected by `patches/tinycc/0001-line-directive-names-following-line.patch` and the identical vendored `tccpp.c` edit. Set `-g.pdb` before `tcc_set_output_type`; reversing that order crashed the initial harness.
+- PDB generation uses pinned **cv2pdb 0.54**, downloaded only into `build/` with SHA-256 verification; `QN_CV2PDB_DIR` supports an offline/existing tool. DbgHelp tests use eager symbol loading and recursive SymSearch. D2 must retest source rows on real qn DLLs because a shared function-entry boundary can map to the preceding closing line.
+- LLVM 22 `llvm-pdbutil dump -all` exits 1 on cv2pdb PDBs because image section headers are absent. Partial stdout, full stderr and exit status are preserved as diagnostics; this is not a hidden pass and does not invalidate the independently passing DbgHelp checks. Callback function-pointer types are degraded to `int**`; required locals and struct fields remain available.
+
 ## 2026-12-03 — TinyCC pin and generated-DLL runtime
 
 - TinyCC `mob` is pinned at `79ba990875c3c316f8cd06672896063e38f40887` (`0.9.28rc`), vendored unmodified with LGPL-2.1-or-later license files. No patches were needed in A2; future source edits must retain equivalent patches. Final packaging must preserve applicable static-linking/distribution obligations.

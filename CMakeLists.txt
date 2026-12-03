@@ -21,6 +21,8 @@ target_compile_definitions(qjs PRIVATE ENABLE_DUMPS)
 include(cmake/tinycc.cmake)
 
 if(BUILD_TESTING)
+    add_subdirectory(tests/pdb_smoke)
+
     add_test(NAME quickjs-ng.api COMMAND $<TARGET_FILE:api-test>)
     add_test(NAME quickjs-ng.lre COMMAND $<TARGET_FILE:lre-test>)
     add_test(
