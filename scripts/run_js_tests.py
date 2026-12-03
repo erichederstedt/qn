@@ -17,8 +17,10 @@ Header expectations (near the start of a test):
 Expectations are checked only in an actually executed native backend.  A second
 native invocation collects QN_STATS so statistics text cannot contaminate the
 raw differential streams.  Interpreter-only runs report those checks as
-skipped, never as passed.  Timeouts, crashes, quickjs-ng teardown leak reports,
-missing statistics, and unmet expectations all produce a non-zero exit status.
+skipped, never as passed.  Empty selected corpora, non-zero reference exits,
+timeouts, crashes, quickjs-ng teardown leak reports, missing statistics, and
+unmet expectations all produce a non-zero exit status.  Failed reference runs
+preserve raw stdout/stderr artifacts and include bounded diagnostics in failures.
 """
 
 from __future__ import annotations
@@ -146,7 +148,32 @@ def execution_problem(result: Execution) -> str | None:
     leaks = find_leaks(result.stdout + b"\n" + result.stderr)
     if leaks:
         return "quickjs-ng leak report: " + b"; ".join(leaks).decode("utf-8", "replace")
+    if result.returncode != 0:
+        return f"process exited with status {result.returncode}"
     return None
+
+
+def byte_excerpt(data: bytes, limit: int = 512) -> str:
+    """Render bounded diagnostics without altering the raw comparison bytes."""
+    excerpt = repr(data[:limit])
+    if len(data) > limit:
+        excerpt += f"... ({len(data)} bytes total)"
+    return excerpt
+
+
+def capture_diagnostics(
+    result: Execution,
+    artifact_dir: Path,
+    test_id: str,
+    mode: str,
+) -> str:
+    """Preserve raw failed-process streams and return printable diagnostics."""
+    for stream in ("stdout", "stderr"):
+        save_artifact(artifact_dir, test_id, mode, stream, getattr(result, stream))
+    return (
+        f"stdout={byte_excerpt(result.stdout)}; stderr={byte_excerpt(result.stderr)}; "
+        f"raw artifacts={artifact_dir}"
+    )
 
 
 def compiled_count(result: Execution) -> int | None:
@@ -190,7 +217,13 @@ def run_one(
     )
     problem = execution_problem(reference)
     if problem:
-        failures.append(Failure(test_id, "interp", problem))
+        failures.append(
+            Failure(
+                test_id,
+                "interp",
+                problem + "; " + capture_diagnostics(reference, artifact_dir, test_id, "interp"),
+            )
+        )
 
     record = {
         "test": test_id,
@@ -327,8 +360,9 @@ def main() -> int:
 
     tests = sorted(tests_root.rglob("*.js"), key=lambda path: path.as_posix())
     if not tests:
-        print(f"SKIP corpus: no *.js files under {tests_root} (A4 may not be merged yet)")
-    elif "interp" not in selected:
+        print(f"error: selected corpus is empty: no *.js files under {tests_root}", file=sys.stderr)
+        return 2
+    if "interp" not in selected:
         # A native-only request still needs its interpreter reference.
         selected.insert(0, "interp")
     print(f"Corpus: {len(tests)} tests; executed modes: {', '.join(selected) or 'none'}")

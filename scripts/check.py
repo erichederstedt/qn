@@ -2,10 +2,11 @@
 """Build and check qn with one command.
 
 Quick mode (``python scripts/check.py --quick``) configures and builds the Debug
-clang-cl/lld-link tree, runs CTest, validates the fixed samples, runs the JS
-differential corpus and the 300-test test262 sample in every genuinely
-available backend, and runs quickjs-ng's own suite in available native backends.
-It is intended to finish in under ten minutes.
+clang-cl/lld-link tree, runs the Python unit tests and CTest, validates the fixed
+samples, requires at least 60 JS differential fixtures, runs that corpus and the
+300-test test262 sample in every genuinely available backend, and runs
+quickjs-ng's own suite in available native backends.  It is intended to finish
+in under ten minutes.
 
 Full mode (the default) performs all quick steps, then runs the complete
 interpreter and mem test262 suites, the fixed 2000-test dll sample, any
@@ -30,6 +31,9 @@ import subprocess
 import sys
 
 from qn_common import ROOT, available_modes, find_leaks
+
+
+MIN_JS_CORPUS = 60
 
 
 class CheckFailure(RuntimeError):
@@ -128,6 +132,17 @@ def main() -> int:
     if not required("build", ["cmake", "--build", str(build_dir)]):
         return 1
 
+    required(
+        "Python unit tests",
+        [
+            sys.executable,
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            str(ROOT / "tests" / "python"),
+        ],
+    )
     required("CTest", ["ctest", "--test-dir", str(build_dir), "--output-on-failure"])
     required(
         "sample uniqueness/existence/stratification",
@@ -141,6 +156,15 @@ def main() -> int:
             print(f"SKIP: {mode} backend is not implemented (no qn-run capability executable)")
 
     js_report = ROOT / "out" / "js-results.json"
+    corpus_count = sum(1 for _ in (ROOT / "tests" / "js").rglob("*.js"))
+    print(f"JavaScript corpus size: {corpus_count} (minimum {MIN_JS_CORPUS})")
+    if corpus_count < MIN_JS_CORPUS:
+        message = (
+            f"JavaScript raw differential suite: found {corpus_count} fixtures; "
+            f"at least {MIN_JS_CORPUS} are required"
+        )
+        failures.append(message)
+        print(f"FAIL: {message}", file=sys.stderr, flush=True)
     required(
         "JavaScript raw differential suite",
         [
