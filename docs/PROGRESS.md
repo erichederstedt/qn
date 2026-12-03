@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase A is complete and tagged. B1–B3, B5 and B6 are merged. B4 (initial coroutine strict policy) remains before the final Phase B gate. C1 is integrating its memory emitter in an isolated worktree.
+Phase A is complete and tagged. B1–B6 are merged; the Phase B gate is awaiting its final post-merge check and confirmation. C1 is integrating B4 in an isolated worktree.
 
 ## Startup log
 
@@ -58,13 +58,13 @@ Phase A is complete and tagged. B1–B3, B5 and B6 are merged. B4 (initial corou
 - **B2 merged (`12287f99`).** The independent reviewer approved `942baff7`: both I/O and traversal findings closed, no new finding in the fix. Coordinator branch quick/full passed; all 2,191 per-input records exactly matched the original verified run. Post-merge `main` passed 26 Python tests, 22/22 CTests, 60/60 raw JS fixtures and all 300 baseline identities in each mode. `reports/B2.md` records both attempts. The four functions with unsized dead bytecode still reject safely.
 - **Upstream observation (medium, not reproduced):** the reviewer identified a possible ambiguity over who releases a buffer when typed-array construction fails in quickjs-ng's bytes-module loader. It follows a *successful* read and is distinct from the fixed incomplete-read path. Track for upstream ownership review; no vendored change or claim of B2 coverage for this case. No leak was reported in the tested paths.
 
-## Phase B gate — fixes in progress
+## Phase B gate — initial run, findings and fixes
 
-- All three Phase B tasks are merged. The coordinator runs the full check on `main`; a fresh verifier reviews the complete `phase-A-done..main` change. Do not tag from a worker's check. For test262, the stock runner does not emit a function denominator. The only Phase B native installers are hand-written C tests, not functions compiled by the suite.
+- The initial gate started after B1–B3 merged. For test262, the stock runner does not emit a function denominator. The only Phase B native installers are hand-written C tests, not functions compiled by the suite.
 - **Coordinator full gate check passed on `main` (`10d68ab7`).** 26 Python tests, 22 CTests, all 60 fixtures, and 0/122 upstream errors in mem and dll. Quick test262: 300/300 identities in each mode. Full interp and mem each preserved 43,003 baseline passes (48,773 selected; 82,224 variants; 34 failing identities and 5,736 configured skips). DLL sample: 1,998 baseline passes preserved out of 2,000 identities, 3,847 variants. No baseline regressions. The D3 stress corpus is absent, not a pass; full mode requested lint but there is no generated C in Phase B.
 - **Decode evidence:** 2,191 compile-only inputs; 1,980 fully analyzed files, three with deferred functions, 207 expected syntax rejections and one known parser mismatch. All records matched the reviewed branch: 7,333 functions accepted, four rejected for unsized dead bytecode. The exact identities/signatures are in `reports/B2.md`; none of these numbers are native-call counts.
 
-| Phase B mode | Corpus stats probes | Compiled functions / native calls | Interpreter fallback calls | Compiled / fallback opcodes |
+| Before B4 | Corpus stats probes | Compiled functions / native calls | Hook-observed fallback calls | Compiled / fallback opcodes |
 |---|---:|---:|---|---|
 | interp | 60/60 | 0 / 0 | 0 (interpreter selected directly) | uninstrumented / uninstrumented |
 | mem | 60/60 | 0 / 0 | 930: 871 `no_native`, 59 `generator` | uninstrumented / uninstrumented |
@@ -81,6 +81,7 @@ Generated-function share on test262 is zero by construction at this boundary, **
 - **B5 merged (`e8d583bd`).** The coordinator confirmed all 2,191 primary identities, the 59/1 qn grammar split, all 2,131 non-qn records and all 60 supplemental Script rechecks against the original data. The arithmetic probe actually changes from three module blocks to one script block. Branch and `main` quick checks passed: 29 Python tests, 22 CTests, 60/60 fixtures and zero quick-sample baseline regressions. Report: `reports/B5.md`.
 - **B4 in review.** The worker reports initial coroutine activations counted once and strict refusal before parameter/body side effects, with no count on later resumes. On 60 fixtures mem and dll each measured 950 fallbacks: 871 `no_native`, 59 `module_init`, 10 `generator`, 5 `async_function`, 5 `async_generator`. Zero native compilation/calls. The reviewer who identified the gap will cross-check the fix on the combined B4/B5/B6 candidate; a full check is required here and again on `main` before tagging.
 - **B4 branch full check passed (`b8f489c4`).** Quick/full both passed 29 Python tests, 28 CTests and 60/60 fixtures. Full interp/mem preserved 43,003 baseline passes each and the dll sample preserved 1,998; the coordinator reproduced the 950-call breakdown from the individual probes. The mirrored patch is byte-identical to the complete `phase-A-done` engine delta. B5's 2,191 primary and 60 supplemental records are unchanged. Independent verdict and post-merge gate are still required.
+- **B4 merged (`67d95ba2`).** The gate reviewer approved the combined fixes and independently observed strict async refusal before any promise creation, state change or pending job. Its added resume/module checks showed no double-counting. No high/medium findings remain. The sole new low is a permanent promise-hook assertion to add before G1 changes this path; the behavior itself passed. Final rebased and merged-main quick checks passed (29 Python tests, 28 CTests, all 60 fixtures, zero sample regressions per mode). `reports/B4.md`. Final full `main` gate and independent confirmation now run before tagging.
 
 ## Phase C
 
@@ -90,3 +91,4 @@ Generated-function share on test262 is zero by construction at this boundary, **
 - **C1 integration follow-up.** The coordinator is rebasing onto the merged B5/B6 tree. The worker will integrate the generator, typed helper fixture and unique opcode adapters without weakening B6's tests. A separate verifier is reviewing the pre-integration native code and guides; the final B4 engine/counter integration and Phase B tag are still ahead.
 - **C1 preliminary verifier: no verdict.** The service stopped the optional pre-integration review without a report. No finding or approval can be inferred from that stop. Do not retry the stopped investigation on the old snapshot. Continue the B6 integration and require the ordinary independent compiler-conformance/guide review, documented tests and full check on the final candidate before any C1 merge or fan-out.
 - **C1 integrated B5/B6 (`f5e659e5`, branch only).** The worker passed quick: 29 Python tests, 26 CTests, all 61 fixtures and zero quick-sample regressions. The coordinator verified 72 distinct registered symbols, 12 contiguous helper slots and 8/8 focused mem and B1 hook CTests with lint. The strict generated run still made 19 native calls with zero fallbacks; the separate 61-file corpus measured 14 installs and 41 native calls in mem, none in dll. This candidate predates B4; do not compare its old coroutine counters to the corrected Phase B counts. C1 is in review pending B4 integration, final independent approval and the full check.
+- **C1 final integration started** after B4 merged. Preserve the coroutine class guards and counts when combining the ordinary memory path and the mirrored engine patch. Pre-integration smoke numbers do not replace the required integrated review/full check.

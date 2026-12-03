@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — Counting coroutine calls without changing resume behavior (B4)
+
+In mem/dll the three coroutine class-call entries record `generator`, `async_function` (also direct `JS_EVAL_FLAG_ASYNC`) or `async_generator` **once per initial activation**. In strict mode they refuse before parameter evaluation, frame/promise allocation or observable JS work. `module_init` is the separate ordinary-class wrapper at linking; do not count module evaluation or saved resumes again. Interpreter mode records no fallback. Checking at `async_func_resume` or after promise creation is too late. Keep negatives out of `QN_THRESHOLD` before unsigned conversion, including after leading whitespace.
+
 ## 2026-12-03 — Incremental registration and shared lowering
 
 The generated-file dependency records both **membership** and contents of the globbed inputs. An empty table has one inert C storage slot but logical count zero. A dummy proof looks up the one expected symbol instead of prescribing the order/size of the whole registry. These are build/test properties, not a change to the runtime ABI.
