@@ -1,10 +1,6 @@
 #include "qn_emit_core.h"
 
-QN_REGISTER_OP(OP_add, qn_emit_binary_consume);
-QN_REGISTER_OP(OP_sub, qn_emit_binary_consume);
-QN_REGISTER_OP(OP_lt, qn_emit_binary_consume);
-
-int qn_emit_binary_consume(void *opaque)
+static int qn_lower_binary_consume(void *opaque)
 {
     QnEmitter *e = opaque;
     const QnInstruction *i = qn_emit_insn(e);
@@ -25,9 +21,11 @@ int qn_emit_binary_consume(void *opaque)
     return 0;
 }
 
-QN_REGISTER_OP(OP_add_loc, qn_emit_add_local);
+QN_REGISTER_OP(OP_add, qn_emit_add) { return qn_lower_binary_consume(opaque); }
+QN_REGISTER_OP(OP_sub, qn_emit_sub) { return qn_lower_binary_consume(opaque); }
+QN_REGISTER_OP(OP_lt, qn_emit_lt) { return qn_lower_binary_consume(opaque); }
 
-int qn_emit_add_local(void *opaque)
+QN_REGISTER_OP(OP_add_loc, qn_emit_add_local)
 {
     QnEmitter *e = opaque;
     const QnInstruction *i = qn_emit_insn(e);

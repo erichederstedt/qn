@@ -91,8 +91,9 @@ int qn_decode_compiled(JSContext *ctx, JSValueConst compiled,
 /* Emitter operand is struct QnEmitter *; the B1 dummy also accepts NULL. */
 typedef int QnEmitOpcode(void *opaque);
 
-/* The Python registry generator scans this spelling; C sees the prototype. */
-#define QN_REGISTER_OP(opcode, emitter) QnEmitOpcode emitter
+/* The generator requires one distinct emitter symbol per opcode. In C this
+ * can introduce either a declaration or the definition of its thin shim. */
+#define QN_REGISTER_OP(opcode, emitter) int emitter(void *opaque)
 
 #ifdef __cplusplus
 }

@@ -1,10 +1,6 @@
 #include "qn_emit_core.h"
 
-QN_REGISTER_OP(OP_goto, qn_emit_goto);
-QN_REGISTER_OP(OP_goto16, qn_emit_goto);
-QN_REGISTER_OP(OP_goto8, qn_emit_goto);
-
-int qn_emit_goto(void *opaque)
+static int qn_lower_goto(void *opaque)
 {
     QnEmitter *e = opaque;
     int target_pc = qn_emit_target_pc(e);
@@ -17,12 +13,11 @@ int qn_emit_goto(void *opaque)
     return 0;
 }
 
-QN_REGISTER_OP(OP_if_true, qn_emit_conditional);
-QN_REGISTER_OP(OP_if_true8, qn_emit_conditional);
-QN_REGISTER_OP(OP_if_false, qn_emit_conditional);
-QN_REGISTER_OP(OP_if_false8, qn_emit_conditional);
+QN_REGISTER_OP(OP_goto, qn_emit_goto) { return qn_lower_goto(opaque); }
+QN_REGISTER_OP(OP_goto16, qn_emit_goto16) { return qn_lower_goto(opaque); }
+QN_REGISTER_OP(OP_goto8, qn_emit_goto8) { return qn_lower_goto(opaque); }
 
-int qn_emit_conditional(void *opaque)
+static int qn_lower_conditional(void *opaque)
 {
     QnEmitter *e = opaque;
     const QnInstruction *i = qn_emit_insn(e);
@@ -42,9 +37,12 @@ int qn_emit_conditional(void *opaque)
     return 0;
 }
 
-QN_REGISTER_OP(OP_drop, qn_emit_drop);
+QN_REGISTER_OP(OP_if_true, qn_emit_if_true) { return qn_lower_conditional(opaque); }
+QN_REGISTER_OP(OP_if_true8, qn_emit_if_true8) { return qn_lower_conditional(opaque); }
+QN_REGISTER_OP(OP_if_false, qn_emit_if_false) { return qn_lower_conditional(opaque); }
+QN_REGISTER_OP(OP_if_false8, qn_emit_if_false8) { return qn_lower_conditional(opaque); }
 
-int qn_emit_drop(void *opaque)
+QN_REGISTER_OP(OP_drop, qn_emit_drop)
 {
     QnEmitter *e = opaque;
     const QnInstruction *i = qn_emit_insn(e);
@@ -53,10 +51,7 @@ int qn_emit_drop(void *opaque)
     return 0;
 }
 
-QN_REGISTER_OP(OP_return, qn_emit_return);
-QN_REGISTER_OP(OP_return_undef, qn_emit_return);
-
-int qn_emit_return(void *opaque)
+static int qn_lower_return(void *opaque)
 {
     QnEmitter *e = opaque;
     const QnInstruction *i = qn_emit_insn(e);
@@ -68,3 +63,6 @@ int qn_emit_return(void *opaque)
         qn_emitf(e, "    return QN_UNDEFINED;\n");
     return 0;
 }
+
+QN_REGISTER_OP(OP_return, qn_emit_return) { return qn_lower_return(opaque); }
+QN_REGISTER_OP(OP_return_undef, qn_emit_return_undef) { return qn_lower_return(opaque); }

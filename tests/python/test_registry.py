@@ -10,6 +10,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 FAMILY_EXTENSIONS = {"emit": "c", "helpers": "def", "ops": "inc"}
+HELPER_SLOTS = {"alpha": 0, "beta": 1}
 
 
 class RegistryBuildTests(unittest.TestCase):
@@ -53,7 +54,7 @@ class RegistryBuildTests(unittest.TestCase):
     def add_family(self, family: str) -> None:
         for directory, text in {
             "emit": f"QN_REGISTER_OP(OP_{family}, qn_emit_{family});\n",
-            "helpers": f"QN_HELPER(qn_{family}_helper)\n",
+            "helpers": f"QN_HELPER({HELPER_SLOTS[family]}, int, qn_{family}_helper, (int value))\n",
             "ops": f"#define QN_TEST_OPS_{family.upper()} 1\n",
         }.items():
             self.family_file(directory, family).write_text(text, encoding="utf-8")
@@ -67,17 +68,18 @@ class RegistryBuildTests(unittest.TestCase):
         helpers = (self.generated / "qn_helpers_all.def").read_text(encoding="utf-8")
         ops = (self.generated / "qn_ops_all.inc").read_text(encoding="utf-8")
         self.assertCountEqual(
-            re.findall(r'\{\s*"(\w+)",\s*(\w+)\s*\}', dispatch),
-            [(f"OP_{family}", f"qn_emit_{family}") for family in families],
+            re.findall(r'\{\s*"(\w+)",\s*(\w+),\s*(\w+)\s*\}', dispatch),
+            [(f"OP_{family}", f"qn_emit_{family}", f"QN_OP_{family}") for family in families],
         )
         self.assertCountEqual(
             re.findall(r"^extern QnEmitOpcode (\w+);$", dispatch, re.M),
             [f"qn_emit_{family}" for family in families],
         )
         self.assertRegex(dispatch, rf"\bqn_opcode_dispatch_count\s*=\s*{len(families)}\s*;")
-        self.assertCountEqual(
-            re.findall(r"^QN_HELPER\((\w+)\)$", helpers, re.M),
-            [f"qn_{family}_helper" for family in families],
+        self.assertEqual(
+            re.findall(r"^QN_HELPER\([^\n]*\)$", helpers, re.M),
+            [f"QN_HELPER({HELPER_SLOTS[family]}, int, qn_{family}_helper, (int value))"
+             for family in sorted(families, key=HELPER_SLOTS.__getitem__)],
         )
         self.assertCountEqual(
             re.findall(r'^#include "(.*)"$', ops, re.M),
@@ -113,6 +115,7 @@ class RegistryBuildTests(unittest.TestCase):
         probe.write_text(
             '#include <stddef.h>\n'
             'typedef int QnEmitOpcode(void *);\n'
+            'typedef enum QnOpcode { QN_OP_invalid } QnOpcode;\n'
             '#include "qn_emit_dispatch.inc"\n',
             encoding="utf-8",
         )
@@ -127,12 +130,13 @@ class RegistryBuildTests(unittest.TestCase):
 
         unchanged = [self.generated / name for name in ("qn_emit_dispatch.inc", "qn_ops_all.inc")]
         times = [path.stat().st_mtime_ns for path in unchanged]
-        self.family_file("helpers", "alpha").write_text("QN_HELPER(qn_alpha_updated_helper)\n",
-                                                       encoding="utf-8")
+        before = "QN_HELPER(0, int, qn_alpha_helper, (int value))"
+        after = "QN_HELPER(0, int, qn_alpha_updated_helper, (int value))"
+        self.family_file("helpers", "alpha").write_text(after + "\n", encoding="utf-8")
         self.build()
         helpers = (self.generated / "qn_helpers_all.def").read_text(encoding="utf-8")
-        self.assertIn("QN_HELPER(qn_alpha_updated_helper)", helpers)
-        self.assertNotIn("QN_HELPER(qn_alpha_helper)", helpers)
+        self.assertIn(after, helpers)
+        self.assertNotIn(before, helpers)
         self.assertEqual([path.stat().st_mtime_ns for path in unchanged], times)
 
     def test_duplicate_opcodes_and_emitters_are_rejected(self) -> None:

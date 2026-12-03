@@ -50,7 +50,7 @@ def struct_text(text: str, kind: str, name: str) -> str:
     return match[0]
 
 
-def collect_helpers(directory: Path) -> list[tuple[int, str, str, str]]:
+def collect_helpers(directory: Path) -> list[tuple[int, str, str, str, Path]]:
     entries = []
     seen = set()
     for source in sorted(directory.glob("*.def")):
@@ -67,9 +67,9 @@ def collect_helpers(directory: Path) -> list[tuple[int, str, str, str]]:
             if name in seen:
                 raise ValueError(f"duplicate helper name {name} in {source}")
             seen.add(name)
-            entries.append((int(slot), ret, name, params))
-    entries.sort()
-    for expected, (slot, _, name, _) in enumerate(entries):
+            entries.append((int(slot), ret, name, params, source.resolve()))
+    entries.sort(key=lambda entry: entry[0])
+    for expected, (slot, _, name, _, _) in enumerate(entries):
         if slot != expected:
             raise ValueError(f"expected helper slot {expected}, found {slot} ({name})")
     return entries
@@ -82,17 +82,22 @@ def main() -> int:
 
     registrations: list[tuple[str, str, Path]] = []
     seen_opcodes: set[str] = set()
+    seen_emitters: set[str] = set()
     for source in sorted(args.emit_dir.glob("*.c"), key=lambda p: p.as_posix()):
         text = source.read_text(encoding="utf-8")
         for match in REGISTER_RE.finditer(text):
             opcode, emitter = match.groups()
             if opcode in seen_opcodes:
                 raise ValueError(f"duplicate opcode registration {opcode} in {source}")
+            if emitter in seen_emitters:
+                raise ValueError(f"duplicate emitter registration {emitter} in {source}")
             seen_opcodes.add(opcode)
+            seen_emitters.add(emitter)
             registrations.append((opcode, emitter, source.resolve()))
 
     dispatch = [GENERATED]
-    for emitter in sorted({emitter for _, emitter, _ in registrations}):
+    for opcode, emitter, source in registrations:
+        dispatch.append(f"/* {source.as_posix()}: {opcode} */")
         dispatch.append(f"extern QnEmitOpcode {emitter};")
     dispatch.append("static const struct QnOpcodeDispatchEntry {")
     dispatch.append("    const char *opcode;")
@@ -100,8 +105,8 @@ def main() -> int:
     dispatch.append("    QnOpcode id;")
     if registrations:
         dispatch.append("} qn_opcode_dispatch[] = {")
-        for opcode, emitter, source in registrations:
-            dispatch.append(f'    {{ "{opcode}", {emitter}, QN_{opcode} }}, /* {source.name} */')
+        for opcode, emitter, _ in registrations:
+            dispatch.append(f'    {{ "{opcode}", {emitter}, QN_{opcode} }},')
     else:
         # ISO C needs storage for at least one entry; the logical count is zero.
         dispatch.append("} qn_opcode_dispatch[1] = {")
@@ -111,9 +116,11 @@ def main() -> int:
     write_if_changed(out_dir / "qn_emit_dispatch.inc", "\n".join(dispatch) + "\n")
 
     entries = collect_helpers(args.helpers_dir)
-    helpers = [f"QN_HELPER({slot}, {ret}, {name}, {args})"
-               for slot, ret, name, args in entries]
-    write_if_changed(out_dir / "qn_helpers_all.def", GENERATED + "\n".join(helpers) + "\n")
+    helpers = [GENERATED]
+    for slot, ret, name, params, source in entries:
+        helpers.append(f"/* family: {source.as_posix()} */")
+        helpers.append(f"QN_HELPER({slot}, {ret}, {name}, {params})")
+    write_if_changed(out_dir / "qn_helpers_all.def", "\n".join(helpers) + "\n")
     engine = args.engine_header.read_text(encoding="utf-8")
     host = args.qn_header.read_text(encoding="utf-8")
     prelude = Path(__file__).with_name("prelude.c.in").read_text(encoding="utf-8")
@@ -122,7 +129,7 @@ def main() -> int:
         struct_text(engine, "struct", "JSValue"),
     ))).replace("@FRAME@", struct_text(host, "struct", "JSStackFrame"))
     prelude = prelude.replace("@HELPERS@", "\n".join(
-        f"    {ret} (*{name}){params};" for _, ret, name, params in entries
+        f"    {ret} (*{name}){params};" for _, ret, name, params, _ in entries
     ))
     write_if_changed(out_dir / "qn_prelude.h", GENERATED + "static const char qn_prelude[] =\n"
                      + "\n".join(map(json.dumps, prelude.splitlines(keepends=True))) + ";\n")

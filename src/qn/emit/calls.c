@@ -1,12 +1,6 @@
 #include "qn_emit_core.h"
 
-QN_REGISTER_OP(OP_call, qn_emit_call);
-QN_REGISTER_OP(OP_call0, qn_emit_call);
-QN_REGISTER_OP(OP_call1, qn_emit_call);
-QN_REGISTER_OP(OP_call2, qn_emit_call);
-QN_REGISTER_OP(OP_call3, qn_emit_call);
-
-int qn_emit_call(void *opaque)
+static int qn_lower_call(void *opaque)
 {
     QnEmitter *e = opaque;
     const QnInstruction *i = qn_emit_insn(e);
@@ -25,3 +19,9 @@ int qn_emit_call(void *opaque)
              base, base, argc, base, qn_emit_exception(e, base));
     return 0;
 }
+
+QN_REGISTER_OP(OP_call, qn_emit_call) { return qn_lower_call(opaque); }
+QN_REGISTER_OP(OP_call0, qn_emit_call0) { return qn_lower_call(opaque); }
+QN_REGISTER_OP(OP_call1, qn_emit_call1) { return qn_lower_call(opaque); }
+QN_REGISTER_OP(OP_call2, qn_emit_call2) { return qn_lower_call(opaque); }
+QN_REGISTER_OP(OP_call3, qn_emit_call3) { return qn_lower_call(opaque); }

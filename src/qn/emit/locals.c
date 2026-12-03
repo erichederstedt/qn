@@ -6,20 +6,7 @@ static const char *qn_frame_buffer(const QnInstruction *i)
     return fmt == QN_FMT_arg || fmt == QN_FMT_none_arg ? "arg_buf" : "var_buf";
 }
 
-QN_REGISTER_OP(OP_get_loc, qn_emit_get_slot);
-QN_REGISTER_OP(OP_get_loc8, qn_emit_get_slot);
-QN_REGISTER_OP(OP_get_loc0, qn_emit_get_slot);
-QN_REGISTER_OP(OP_get_loc1, qn_emit_get_slot);
-QN_REGISTER_OP(OP_get_loc2, qn_emit_get_slot);
-QN_REGISTER_OP(OP_get_loc3, qn_emit_get_slot);
-QN_REGISTER_OP(OP_get_loc0_loc1, qn_emit_get_slot);
-QN_REGISTER_OP(OP_get_arg, qn_emit_get_slot);
-QN_REGISTER_OP(OP_get_arg0, qn_emit_get_slot);
-QN_REGISTER_OP(OP_get_arg1, qn_emit_get_slot);
-QN_REGISTER_OP(OP_get_arg2, qn_emit_get_slot);
-QN_REGISTER_OP(OP_get_arg3, qn_emit_get_slot);
-
-int qn_emit_get_slot(void *opaque)
+static int qn_lower_get_slot(void *opaque)
 {
     QnEmitter *e = opaque;
     const QnInstruction *i = qn_emit_insn(e);
@@ -30,19 +17,20 @@ int qn_emit_get_slot(void *opaque)
     return 0;
 }
 
-QN_REGISTER_OP(OP_put_loc, qn_emit_put_slot);
-QN_REGISTER_OP(OP_put_loc8, qn_emit_put_slot);
-QN_REGISTER_OP(OP_put_loc0, qn_emit_put_slot);
-QN_REGISTER_OP(OP_put_loc1, qn_emit_put_slot);
-QN_REGISTER_OP(OP_put_loc2, qn_emit_put_slot);
-QN_REGISTER_OP(OP_put_loc3, qn_emit_put_slot);
-QN_REGISTER_OP(OP_put_arg, qn_emit_put_slot);
-QN_REGISTER_OP(OP_put_arg0, qn_emit_put_slot);
-QN_REGISTER_OP(OP_put_arg1, qn_emit_put_slot);
-QN_REGISTER_OP(OP_put_arg2, qn_emit_put_slot);
-QN_REGISTER_OP(OP_put_arg3, qn_emit_put_slot);
+QN_REGISTER_OP(OP_get_loc, qn_emit_get_loc) { return qn_lower_get_slot(opaque); }
+QN_REGISTER_OP(OP_get_loc8, qn_emit_get_loc8) { return qn_lower_get_slot(opaque); }
+QN_REGISTER_OP(OP_get_loc0, qn_emit_get_loc0) { return qn_lower_get_slot(opaque); }
+QN_REGISTER_OP(OP_get_loc1, qn_emit_get_loc1) { return qn_lower_get_slot(opaque); }
+QN_REGISTER_OP(OP_get_loc2, qn_emit_get_loc2) { return qn_lower_get_slot(opaque); }
+QN_REGISTER_OP(OP_get_loc3, qn_emit_get_loc3) { return qn_lower_get_slot(opaque); }
+QN_REGISTER_OP(OP_get_loc0_loc1, qn_emit_get_loc0_loc1) { return qn_lower_get_slot(opaque); }
+QN_REGISTER_OP(OP_get_arg, qn_emit_get_arg) { return qn_lower_get_slot(opaque); }
+QN_REGISTER_OP(OP_get_arg0, qn_emit_get_arg0) { return qn_lower_get_slot(opaque); }
+QN_REGISTER_OP(OP_get_arg1, qn_emit_get_arg1) { return qn_lower_get_slot(opaque); }
+QN_REGISTER_OP(OP_get_arg2, qn_emit_get_arg2) { return qn_lower_get_slot(opaque); }
+QN_REGISTER_OP(OP_get_arg3, qn_emit_get_arg3) { return qn_lower_get_slot(opaque); }
 
-int qn_emit_put_slot(void *opaque)
+static int qn_lower_put_slot(void *opaque)
 {
     QnEmitter *e = opaque;
     const QnInstruction *i = qn_emit_insn(e);
@@ -52,19 +40,19 @@ int qn_emit_put_slot(void *opaque)
     return 0;
 }
 
-QN_REGISTER_OP(OP_set_loc, qn_emit_set_slot);
-QN_REGISTER_OP(OP_set_loc8, qn_emit_set_slot);
-QN_REGISTER_OP(OP_set_loc0, qn_emit_set_slot);
-QN_REGISTER_OP(OP_set_loc1, qn_emit_set_slot);
-QN_REGISTER_OP(OP_set_loc2, qn_emit_set_slot);
-QN_REGISTER_OP(OP_set_loc3, qn_emit_set_slot);
-QN_REGISTER_OP(OP_set_arg, qn_emit_set_slot);
-QN_REGISTER_OP(OP_set_arg0, qn_emit_set_slot);
-QN_REGISTER_OP(OP_set_arg1, qn_emit_set_slot);
-QN_REGISTER_OP(OP_set_arg2, qn_emit_set_slot);
-QN_REGISTER_OP(OP_set_arg3, qn_emit_set_slot);
+QN_REGISTER_OP(OP_put_loc, qn_emit_put_loc) { return qn_lower_put_slot(opaque); }
+QN_REGISTER_OP(OP_put_loc8, qn_emit_put_loc8) { return qn_lower_put_slot(opaque); }
+QN_REGISTER_OP(OP_put_loc0, qn_emit_put_loc0) { return qn_lower_put_slot(opaque); }
+QN_REGISTER_OP(OP_put_loc1, qn_emit_put_loc1) { return qn_lower_put_slot(opaque); }
+QN_REGISTER_OP(OP_put_loc2, qn_emit_put_loc2) { return qn_lower_put_slot(opaque); }
+QN_REGISTER_OP(OP_put_loc3, qn_emit_put_loc3) { return qn_lower_put_slot(opaque); }
+QN_REGISTER_OP(OP_put_arg, qn_emit_put_arg) { return qn_lower_put_slot(opaque); }
+QN_REGISTER_OP(OP_put_arg0, qn_emit_put_arg0) { return qn_lower_put_slot(opaque); }
+QN_REGISTER_OP(OP_put_arg1, qn_emit_put_arg1) { return qn_lower_put_slot(opaque); }
+QN_REGISTER_OP(OP_put_arg2, qn_emit_put_arg2) { return qn_lower_put_slot(opaque); }
+QN_REGISTER_OP(OP_put_arg3, qn_emit_put_arg3) { return qn_lower_put_slot(opaque); }
 
-int qn_emit_set_slot(void *opaque)
+static int qn_lower_set_slot(void *opaque)
 {
     QnEmitter *e = opaque;
     const QnInstruction *i = qn_emit_insn(e);
@@ -73,3 +61,15 @@ int qn_emit_set_slot(void *opaque)
              qn_frame_buffer(i), i->operands[0], i->depth - 1);
     return 0;
 }
+
+QN_REGISTER_OP(OP_set_loc, qn_emit_set_loc) { return qn_lower_set_slot(opaque); }
+QN_REGISTER_OP(OP_set_loc8, qn_emit_set_loc8) { return qn_lower_set_slot(opaque); }
+QN_REGISTER_OP(OP_set_loc0, qn_emit_set_loc0) { return qn_lower_set_slot(opaque); }
+QN_REGISTER_OP(OP_set_loc1, qn_emit_set_loc1) { return qn_lower_set_slot(opaque); }
+QN_REGISTER_OP(OP_set_loc2, qn_emit_set_loc2) { return qn_lower_set_slot(opaque); }
+QN_REGISTER_OP(OP_set_loc3, qn_emit_set_loc3) { return qn_lower_set_slot(opaque); }
+QN_REGISTER_OP(OP_set_arg, qn_emit_set_arg) { return qn_lower_set_slot(opaque); }
+QN_REGISTER_OP(OP_set_arg0, qn_emit_set_arg0) { return qn_lower_set_slot(opaque); }
+QN_REGISTER_OP(OP_set_arg1, qn_emit_set_arg1) { return qn_lower_set_slot(opaque); }
+QN_REGISTER_OP(OP_set_arg2, qn_emit_set_arg2) { return qn_lower_set_slot(opaque); }
+QN_REGISTER_OP(OP_set_arg3, qn_emit_set_arg3) { return qn_lower_set_slot(opaque); }

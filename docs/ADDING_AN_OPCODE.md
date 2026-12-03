@@ -15,8 +15,10 @@ Read any shared labels, macros and functions it dispatches to, through
 their success **and** failure exits. Check implicit operands and optimized
 variants; the JavaScript spelling alone doesn't tell you what ran.
 
-Use `qn-run --decode-only --script path/to/fixture.js` to inspect the root
-and nested functions. In `QnInstruction`, use B2's decoded operands
+Use `qn-run --decode-only --auto path/to/fixture.js` to inspect the root
+and nested functions using the same qjs grammar selection as the B3 corpus
+runs. Use `--script` only to explicitly inspect forced Script bytecode,
+as in the supplemental decode sweep. In `QnInstruction`, use B2's decoded operands
 (including implicit short forms and sign extension), `depth`, `depth_out`,
 and `target`. Do not re-read little-endian bytecode in an emitter.
 An exception region or a finally/resume/iterator edge is not an ordinary
@@ -63,15 +65,20 @@ task and `QN_HELPERS_ABI_VERSION` bump.
 
 ## 4. Register and emit the opcode
 
-In `src/qn/emit/<family>.c`, include `qn_emit_core.h` and add a literal
-registration for each final opcode:
+In `src/qn/emit/<family>.c`, include `qn_emit_core.h`. Add a literal
+registration with a **distinct emitter symbol** for each final opcode.
+The generator rejects duplicate opcodes and duplicate registered symbols.
+To share code, let separate thin shims call a private lowering, as in
+`emit/arith.c`:
 
 ```c
-QN_REGISTER_OP(OP_add, qn_emit_binary_consume);
+QN_REGISTER_OP(OP_add, qn_emit_add) { return qn_lower_binary_consume(opaque); }
+QN_REGISTER_OP(OP_sub, qn_emit_sub) { return qn_lower_binary_consume(opaque); }
 ```
 
-Several encodings can register the same emitter if it covers them all.
-In its `int handler(void *opaque)`, cast to `QnEmitter *` and get the current
+Here the macro starts the definition of `int emitter(void *opaque)`. With a
+semicolon it instead declares that prototype. In the lowering, cast `opaque`
+to `QnEmitter *` and get the current
 `QnInstruction` with `qn_emit_insn`. `qn_emitf` appends C text to the
 function; return zero when the lowering is complete. Return nonzero for
 unsupported operand/control/cleanup shapes. The entire candidate is then
