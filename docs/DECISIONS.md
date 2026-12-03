@@ -2,6 +2,17 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — Native entry ABI, frame and policy invariants (B1)
+
+- Native entry is exactly `JSValue (*)(JSContext *, JSStackFrame *, JSValueConst this_obj, JSValueConst new_target, int argc, JSValueConst *argv, int flags)`. It returns an owned value like OP_return; JS_EXCEPTION requires a pending exception. A3's by-value ABI check passed, so no out pointer is used.
+- `JSStackFrame` has one layout-identical definition in `include/qn.h`; native entries borrow, never free, the frame/buffers. Native entry starts with `sp == stack_buf`; normal results use the interpreter's existing `done` label and exceptions its existing `exception` label, with no copied var-ref/stack teardown. Generator/async resumes branch to restart before policy and defensively reject native entry until Phase G.
+- Native entry installs `sf->cur_pc = b->byte_code_buf + 1` immediately before the actual call, yielding valid bytecode offset 0/entry source information. Native exception handling copies any refined PC into local `pc` before shared teardown. Interpreter fallback leaves PC untouched. Generated code must refine cur_pc before throwing/allocating/user-code helpers; complete stack parity remains E4.
+- `JSFunctionBytecode` appends `qn_native`/`qn_state`; parser/deserialization zero them and serialization excludes process-local native pointers. Future compiled-code lifetime must exceed every bytecode user and DLLs must never unload.
+- The low 31 state bits are a saturating call counter and the high bit is sticky unique compiled accounting. `QN_THRESHOLD=0` enters on call 1, N on call N+1; maximum accepted threshold is `0x7ffffffe`, so N+1 remains representable. Strict empty/null function names print `<anonymous>`.
+- qn-run exposes interp/mem/dll with universal safe fallback in B1. Exposing both native modes is necessary because A5 auto-detects qn-run, but compile/native counts remain zero until real C1/D1 drivers exist. qn-run embeds upstream qjs behavior under a renamed main and emits one cumulative QN_STATS summary to stderr only when requested.
+- Policy initialization and process-global counters use C11 atomics for concurrent runtimes; stats dumps are not transactional snapshots. Registries are generated into `build/` from CONFIGURE_DEPENDS globs and QN_REGISTER_OP scans, never source-edited central lists.
+- Hook tests compile with ENABLE_DUMPS and assert JS_ABORT_ON_LEAKS after setting it. They cover normal/exception teardown, surviving closures, nested prepareStackTrace, generator bypass, thresholds and anonymous strict fallback.
+
 ## 2026-12-03 — Differential corpus fails closed
 
 - Every nonzero reference qjs exit is an unconditional differential-suite failure. No implicit intentional-nonzero fixture mechanism exists; any future need must use an explicit per-test expectation.

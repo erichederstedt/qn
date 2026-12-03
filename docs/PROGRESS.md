@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase A is complete and tagged. Phase B is in progress; B1 is undergoing its second risky-merge validation cycle.
+Phase A is complete and tagged. B1 is merged; B2 decoder/analysis and B3 differential modes are running in parallel.
 
 ## Startup log
 
@@ -44,4 +44,7 @@ Phase A is complete and tagged. Phase B is in progress; B1 is undergoing its sec
 - **B1 coordinator full check passed.** Full interp and full mem each checked all 43,003 baseline identities with zero regressions (43,003 passes, 34 expected failures, 5,736 skips, 45 failed variants). The dll 2000-test sample passed 1,998 baseline identities with zero regressions across 3,847 variants; CTest 15/15 and corpus 60/60 in all modes also passed. This validates universal fallback, not native opcode compilation.
 - **B1 independent review reopened the task (attempt 2).** No high findings. Medium: native entries had NULL `sf->cur_pc`, causing missing frames and undefined pointer arithmetic under Error.prepareStackTrace; hook_test omitted ENABLE_DUMPS, compiling out its advertised leak checks. Low: accepted thresholds at/above saturation could never enter native, and anonymous strict fallback printed a blank name. NULL JS_FreeCString was independently confirmed safe; all other reviewed frame/teardown/layout/serialization invariants passed.
 - **B1 attempt 2 completed; status review.** Entry PC now maps bytecode offset 0 and propagates through native exception teardown; leak dumps are genuinely enabled/asserted; thresholds above 0x7ffffffe are rejected with boundary coverage; anonymous names are fixed. Worker passed 18/18 CTest, 48/48 focused repetitions, quick all-mode checks and patch reverse-apply. See `reports/B1.md` addendum on `task/B1`.
-- **B1 final coordinator full check passed after the attempt-2 rebase.** Sixteen Python tests, 18/18 CTest and 60/60 all-mode corpus passed. Full interp and mem each checked all 43,003 baseline identities with zero regressions; dll checked 1,998 baseline identities across the 2000-test sample with zero regressions. Targeted independent review is the only remaining merge blocker.
+- **B1 final coordinator full check passed after the attempt-2 rebase.** Sixteen Python tests, 18/18 CTest and 60/60 all-mode corpus passed. Full interp and mem each checked all 43,003 baseline identities with zero regressions; dll checked 1,998 baseline identities across the 2000-test sample with zero regressions.
+- **B1 merged.** Final independent verifier approved with no findings after checking all attempt-2 fixes and prior invariants. Final branch and `main` quick checks passed, as did patch equivalence and 48/48 focused repetitions. Report: `reports/B1.md`.
+- **B2 and B3 started in parallel.** B2 owns bytecode decoding/CFG/stack/catch analysis; B3 owns native differential expectations, leak detection and opcode/fallback coverage reporting.
+- Residual B1 boundaries: generated C/memory compilation belongs to C1 and DLL loading to D1; ordinary mem/dll functions still universally fall back. Native entry PC denotes bytecode offset 0 until generated code refines it before throwing/user-code helpers; full stack parity is E4. Native pointers are process-local and DLLs must never unload. Generator/async native execution remains Phase G. Atomic stats dumps are not transactional snapshots.
