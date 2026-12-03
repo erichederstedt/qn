@@ -1,0 +1,12 @@
+const values = [0, "", false, null, undefined, NaN];
+console.log(JSON.stringify(values.map(v => v ?? "fallback")));
+console.log(values.map(v => String(v || "fallback")).join(","));
+console.log(null ?? undefined ?? 3, 0 ?? 4, false ?? true, "" ?? "x");
+const callbacks = { value: 6, twice() { return this.value * 2; } };
+console.log(callbacks.twice?.(), callbacks.missing?.());
+const standalone = () => "standalone";
+console.log(standalone?.());
+let calls = 0;
+const maybe = null;
+maybe?.(++calls);
+console.log(calls, (null ?? 2) + (0 ?? 3));
