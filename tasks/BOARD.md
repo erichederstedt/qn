@@ -10,6 +10,6 @@
 | A6 | merged | A | A5 | test262 multiline error parsing fix |
 | A7 | merged | A | A6 | Differential fail-closed and unified Python tests |
 | B1 | merged | B | A1, A5 | ★ Engine hook + glue skeleton |
-| B2 | running | B | B1 | ★ Decoder + analysis |
+| B2 | review | B | B1 | ★ Decoder + analysis |
 | B3 | merged | B | B1 | Differential runner with modes |
 | C1 | todo | C | B2 | ★ Emitter framework + memory driver + first opcodes |
