@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase A is complete and tagged. B1–B6 are merged; the Phase B gate is awaiting its final post-merge check and confirmation. C1 is integrating B4 in an isolated worktree.
+Phases A and B have passed their gates. B1–B6 are merged. C1 is integrating the memory emitter with B4 in an isolated worktree; generated JS execution is not on `main` at the Phase B boundary.
 
 ## Startup log
 
@@ -82,6 +82,22 @@ Generated-function share on test262 is zero by construction at this boundary, **
 - **B4 in review.** The worker reports initial coroutine activations counted once and strict refusal before parameter/body side effects, with no count on later resumes. On 60 fixtures mem and dll each measured 950 fallbacks: 871 `no_native`, 59 `module_init`, 10 `generator`, 5 `async_function`, 5 `async_generator`. Zero native compilation/calls. The reviewer who identified the gap will cross-check the fix on the combined B4/B5/B6 candidate; a full check is required here and again on `main` before tagging.
 - **B4 branch full check passed (`b8f489c4`).** Quick/full both passed 29 Python tests, 28 CTests and 60/60 fixtures. Full interp/mem preserved 43,003 baseline passes each and the dll sample preserved 1,998; the coordinator reproduced the 950-call breakdown from the individual probes. The mirrored patch is byte-identical to the complete `phase-A-done` engine delta. B5's 2,191 primary and 60 supplemental records are unchanged. Independent verdict and post-merge gate are still required.
 - **B4 merged (`67d95ba2`).** The gate reviewer approved the combined fixes and independently observed strict async refusal before any promise creation, state change or pending job. Its added resume/module checks showed no double-counting. No high/medium findings remain. The sole new low is a permanent promise-hook assertion to add before G1 changes this path; the behavior itself passed. Final rebased and merged-main quick checks passed (29 Python tests, 28 CTests, all 60 fixtures, zero sample regressions per mode). `reports/B4.md`. Final full `main` gate and independent confirmation now run before tagging.
+
+## Phase B gate — passed
+
+- **Gate evidence:** `python scripts/check.py` passed on merged `main` at `86816cd9`. The independent gate reviewer confirmed the B4 merge tree, byte-for-byte engine patch, fixed findings and a fresh quick check on that same commit. No high or medium findings remain. The final bookkeeping corrects the board's five-column delimiter; it does not change the tested implementation.
+- **Checks:** 29 Python tests, 28/28 CTests (including the eight PDB/ABI checks), 60/60 fixtures with raw stdout/stderr/exit parity, 0/122 upstream errors in each native mode, and all 300 quick-sample identities in all three modes. Full interp/mem each preserved all **43,003 baseline passes** over 48,773 selected identities / 82,224 variants; dll preserved all **1,998 baseline passes** in the 2,000-identity sample. Zero regressions, not universal conformance. The D3 stress corpus does not exist yet and was skipped.
+- **Compile-only coverage:** the final sweep matched all 2,191 primary inputs (7,333 accepted / 4 rejected functions). Of those files, 1,980 were fully analyzed, three contained rejected functions, 207 syntax negatives had no bytecode, and one pinned parser mismatch was reported separately. The primary qn pass used 59 Modules and one Script. All 60 legacy Script rechecks passed their separate expectations and are not added to primary totals.
+
+| Mode | Corpus probes | Compiled functions / native calls | Accounted fallback calls | Opcode histograms |
+|---|---:|---:|---|---|
+| interp | 60/60 | 0 / 0 | 0 (interpreter selected directly) | uninstrumented |
+| mem | 60/60 | 0 / 0 | 950: 871 ordinary without native entry, 59 module initializations, 10 generators, 5 async functions, 5 async generators | uninstrumented |
+| dll | 60/60 | 0 / 0 | 950, same breakdown as mem | uninstrumented |
+
+Phase B proves the hook with **hand-installed C entries**, not generated JS. Its test262 generated-function share is zero by construction; the runner supplies no function denominator for a measured percentage. Do not divide analyzed functions or test identities to invent one.
+
+**Deferred/tracked:** the four functions with unsized dead bytecode stay interpreted; the known parse-negative mismatch is a property of the pinned parser. CLI aliases are scheduled in D5; coroutine execution and the permanent strict promise-hook assertion belong to G1. The separate static upstream bytes-module ownership question remains unverified. Phase C work can proceed, with no C1 code included in the Phase B tag.
 
 ## Phase C
 

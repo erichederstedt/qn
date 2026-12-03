@@ -1,7 +1,7 @@
 # Task board summary
 
 | ID | Status | Phase | Depends on | Title |
-|---|---|---|---|
+|---|---|---|---|---|
 | A1 | merged | A | none | ★ Toolchain + quickjs-ng |
 | A2 | merged | A | none | ★ TinyCC |
 | A3 | merged | A | A2 | ★ PDB risk check |

@@ -2,6 +2,8 @@
 
 One file per task lives at `tasks/<id>.md` on `main`. Only the coordinator edits task files. `BOARD.md` is generated from those files after every status change.
 
+Render the header and its delimiter from the same five columns (`ID`, `Status`, `Phase`, `Depends on`, `Title`). The delimiter must be `|---|---|---|---|---|`. Check that every table row has five cells and every task ID appears once; a short delimiter makes GitHub display the table as plain text.
+
 ## Task format
 
 ```markdown
