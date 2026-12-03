@@ -83,6 +83,32 @@ if(BUILD_TESTING)
         )
         set_tests_properties(qn_mem.${scenario} PROPERTIES TIMEOUT 90)
     endforeach()
+
+    # Keep one known opcode absent only in this test executable. The engine
+    # and emitter are unchanged; the regular registry keeps OP_add.
+    set(qn_rejection_dir "${CMAKE_CURRENT_BINARY_DIR}/native-mem-no-add")
+    set(qn_rejection_headers
+        "${qn_rejection_dir}/qn_emit_dispatch.inc" "${qn_rejection_dir}/qn_ops_all.inc")
+    set(qn_rejection_script "${CMAKE_CURRENT_SOURCE_DIR}/tests/c/native_mem_rejection_registry.py")
+    add_custom_command(
+        OUTPUT ${qn_rejection_headers}
+        COMMAND "${Python3_EXECUTABLE}" "${qn_rejection_script}"
+            "${QN_GENERATED_DIR}" "${qn_rejection_dir}"
+        DEPENDS "${qn_rejection_script}"
+            "${QN_GENERATED_DIR}/qn_emit_dispatch.inc" "${QN_GENERATED_DIR}/qn_ops_all.inc"
+        VERBATIM
+    )
+    add_custom_target(qn_mem_rejection_registry DEPENDS ${qn_rejection_headers})
+    qn_add_engine_test(qn_native_mem_no_add_test tests/c/native_mem_test.c)
+    add_dependencies(qn_native_mem_no_add_test qn_mem_rejection_registry)
+    target_include_directories(qn_native_mem_no_add_test BEFORE PRIVATE "${qn_rejection_dir}")
+    target_compile_definitions(qn_native_mem_no_add_test PRIVATE QN_MEM_TESTING)
+    add_test(NAME qn_mem.rejected_opcode
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/c/native_mem_test.py"
+            $<TARGET_FILE:qn_native_mem_no_add_test> "${CMAKE_CURRENT_BINARY_DIR}" rejected_opcode
+    )
+    set_tests_properties(qn_mem.rejected_opcode PROPERTIES TIMEOUT 90)
+
     add_test(
         NAME qn_policy
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/c/policy_test.py"

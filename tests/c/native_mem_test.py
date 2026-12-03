@@ -85,14 +85,21 @@ def uncatchable():
 
 def rejected():
     proc = run("negative", strict=False)
-    stats = counters(proc, compiled=1, attempts=4, calls=1, exceptions=0, fallbacks=5)
+    stats = counters(proc, compiled=1, attempts=3, calls=1, exceptions=0, fallbacks=3)
     assert stats["fallback_reasons"]["compile_error"] == 2, stats
-    assert stats["fallback_reasons"]["unsupported_opcode"] == 2, stats
     assert stats["fallback_reasons"]["unsupported_flow"] == 1, stats
-    assert stats["fallback_opcodes"] == {"mul": 2, "catch": 1}, stats
+    assert stats["fallback_opcodes"] == {"catch": 1}, stats
     assert stats["compiled_opcodes"] == {"get_arg0": 1, "get_arg1": 1, "sub": 1, "return": 1}, stats
     assert b"qn_lint_invalid" in proc.stderr, proc.stderr
     assert b"qn: broken (compile_error):" in proc.stderr, proc.stderr
+
+
+def rejected_opcode():
+    stats = counters(run("missing_opcode", strict=False),
+                     compiled=0, attempts=1, calls=0, exceptions=0, fallbacks=2)
+    assert stats["fallback_reasons"]["unsupported_opcode"] == 2, stats
+    assert stats["fallback_opcodes"] == {"add": 2} and stats["compiled_opcodes"] is None, stats
+    print("unsupported_opcode=2; fallback_opcode.add=2")
 
 
 def workers():
@@ -108,4 +115,5 @@ def threshold():
 
 if __name__ == "__main__":
     {"focused": focused, "rejected": rejected, "workers": workers,
-     "threshold": threshold, "catchable": catchable, "uncatchable": uncatchable}[sys.argv[3]]()
+     "threshold": threshold, "catchable": catchable, "uncatchable": uncatchable,
+     "rejected_opcode": rejected_opcode}[sys.argv[3]]()

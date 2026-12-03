@@ -511,7 +511,6 @@ static void negative(void)
     JSRuntime *rt;
     JSContext *ctx = new_context(&rt);
     JSValue broken = make_function(ctx, "function broken(a,b){return a+b}");
-    JSValue skipped = make_function(ctx, "function skipped(a,b){return a*b}");
     JSValue catch_fn = make_function(ctx, "function caught(a,b){try{return a+b}catch(e){return 1}}");
     JSValue good = make_function(ctx, "function good(a,b){return a-b}");
     JSValue args[] = { js_int32(41), js_int32(1) };
@@ -546,9 +545,6 @@ static void negative(void)
     assert(qn_test_fail_compilation); /* no second compiler call */
     check_rejected(broken, QN_FB_COMPILE_ERROR, QN_NO_INDEX);
     qn_test_fail_compilation = false;
-    check_int(ctx, call(ctx, skipped, 2, args), 41);
-    check_int(ctx, call(ctx, skipped, 2, args), 41);
-    check_rejected(skipped, QN_FB_UNSUPPORTED, QN_OP_mul);
     check_int(ctx, call(ctx, catch_fn, 2, args), 42);
     check_rejected(catch_fn, QN_FB_UNSUPPORTED_FLOW, QN_OP_catch);
     check_int(ctx, call(ctx, good, 2, args), 40);
@@ -556,11 +552,31 @@ static void negative(void)
 
     JS_FreeValue(ctx, good);
     JS_FreeValue(ctx, catch_fn);
-    JS_FreeValue(ctx, skipped);
     JS_FreeValue(ctx, broken);
     JS_FreeContext(ctx);
     JS_FreeRuntime(rt);
-    puts("ABI rejection, compiler failure, sticky opcode/flow rejection, recovery: OK");
+    puts("ABI rejection, compiler failure, catch-flow rejection, recovery: OK");
+}
+
+static void missing_opcode(void)
+{
+    JSRuntime *rt;
+    JSContext *ctx = new_context(&rt);
+    JSValue fn = make_function(ctx, "function missing(a,b){return a+b}");
+    JSValue args[] = { js_int32(41), js_int32(1) };
+    size_t i;
+    /* This process links an actual dispatch table with OP_add omitted. */
+    for (i = 0; i < qn_opcode_dispatch_count; i++)
+        assert(qn_opcode_dispatch[i].id != QN_OP_add);
+    for (i = 1; i <= 2; i++) {
+        check_int(ctx, call(ctx, fn, 2, args), 42);
+        check_rejected(fn, QN_FB_UNSUPPORTED, QN_OP_add);
+        assert((bytecode(fn)->qn_state & QN_STATE_COUNT_MASK) == i);
+    }
+    JS_FreeValue(ctx, fn);
+    JS_FreeContext(ctx);
+    JS_FreeRuntime(rt);
+    puts("isolated OP_add absent: 42 on both calls, no installed entry");
 }
 
 static unsigned __stdcall worker(void *opaque)
@@ -635,6 +651,8 @@ int main(int argc, char **argv)
         assert(qn_policy_mode() == QN_MODE_MEM);
         if (!strcmp(argv[1], "negative"))
             negative();
+        else if (!strcmp(argv[1], "missing_opcode"))
+            missing_opcode();
         else if (!strcmp(argv[1], "workers"))
             workers();
         else {
