@@ -8,7 +8,7 @@
 | A4 | merged | A | none | Initial JS test corpus |
 | A5 | merged | A | A1 | test262 + check scripts |
 | A6 | merged | A | A5 | test262 multiline error parsing fix |
-| A7 | running | A | A6 | Differential fail-closed and unified Python tests |
+| A7 | merged | A | A6 | Differential fail-closed and unified Python tests |
 | B1 | running | B | A1, A5 | ★ Engine hook + glue skeleton |
 | B2 | todo | B | B1 | ★ Decoder + analysis |
 | B3 | todo | B | B1 | Differential runner with modes |

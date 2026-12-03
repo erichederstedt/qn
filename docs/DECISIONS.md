@@ -2,6 +2,13 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — Differential corpus fails closed
+
+- Every nonzero reference qjs exit is an unconditional differential-suite failure. No implicit intentional-nonzero fixture mechanism exists; any future need must use an explicit per-test expectation.
+- Failed reference executions preserve exact raw stdout/stderr files and show only bounded `repr(bytes)` excerpts (512 bytes per stream), leaving comparison bytes untouched.
+- `run_js_tests.py` rejects an empty selected corpus; `check.py` additionally requires at least the established 60 fixtures while permitting growth. This supports alternate nonempty corpora without allowing the main corpus to disappear silently.
+- Python unittest discovery runs immediately after build in both quick and full checks, including parser strictness and negative runner/check orchestration tests.
+
 ## 2026-12-03 — Multiline test262 failure records
 
 - run-test262 error files are records, not guaranteed single-line rows. Blank/whitespace-only lines have no structural meaning; arbitrary non-header exception text is accepted only after a valid error header.
