@@ -21158,6 +21158,9 @@ static JSValue JS_InvokeFree(JSContext *ctx, JSValue this_val, JSAtom atom,
     return res;
 }
 
+static int qn_refuse_coroutine_call(JSContext *ctx, JSValueConst func_obj,
+                                    JSValue *ret_val);
+
 /* JSAsyncFunctionState (used by generator and async functions) */
 static __exception int async_func_init(JSContext *ctx, JSAsyncFunctionState *s,
                                        JSValueConst func_obj,
@@ -21409,6 +21412,9 @@ static JSValue js_call_generator_function(JSContext *ctx, JSValueConst func_obj,
     JSValue obj, func_ret;
     JSGeneratorData *s;
 
+    if (qn_refuse_coroutine_call(ctx, func_obj, &func_ret))
+        return func_ret;
+
     s = js_mallocz(ctx, sizeof(*s));
     if (!s)
         return JS_EXCEPTION;
@@ -21612,6 +21618,9 @@ static JSValue js_async_function_call(JSContext *ctx, JSValueConst func_obj,
 {
     JSValue promise;
     JSAsyncFunctionData *s;
+
+    if (qn_refuse_coroutine_call(ctx, func_obj, &promise))
+        return promise;
 
     s = js_mallocz(ctx, sizeof(*s));
     if (!s)
@@ -22062,6 +22071,9 @@ static JSValue js_async_generator_function_call(JSContext *ctx,
 {
     JSValue obj, func_ret;
     JSAsyncGeneratorData *s;
+
+    if (qn_refuse_coroutine_call(ctx, func_obj, &func_ret))
+        return func_ret;
 
     s = js_mallocz(ctx, sizeof(*s));
     if (!s)

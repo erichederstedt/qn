@@ -66,6 +66,22 @@ if(BUILD_TESTING)
             $<TARGET_FILE:qn-run>
     )
 
+    add_executable(qn_coroutine_test tests/c/coroutine_test.c)
+    add_dependencies(qn_coroutine_test qn_registry_generate)
+    target_include_directories(qn_coroutine_test PRIVATE include src/qn "${QN_GENERATED_DIR}")
+    target_compile_definitions(qn_coroutine_test PRIVATE
+        ENABLE_DUMPS= _GNU_SOURCE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0601
+    )
+    target_link_libraries(qn_coroutine_test PRIVATE qjs)
+    foreach(mode IN ITEMS interp mem dll)
+        foreach(strict IN ITEMS 0 1)
+            add_test(NAME qn_coroutine.${mode}.${strict}
+                COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/c/coroutine_test.py"
+                    $<TARGET_FILE:qn_coroutine_test> "${mode}" "${strict}"
+            )
+        endforeach()
+    endforeach()
+
     add_executable(qn_decode_test tests/c/decode_test.c)
     target_include_directories(qn_decode_test PRIVATE include src/qn)
     target_link_libraries(qn_decode_test PRIVATE qjs)

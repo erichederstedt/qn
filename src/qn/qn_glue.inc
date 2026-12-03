@@ -43,6 +43,42 @@ static int qn_strict_fallback(JSContext *ctx, JSFunctionBytecode *b,
     return 1;
 }
 
+/* Called only at the class-call entry points, before allocating a saved frame
+ * or creating a promise. async_func_resume never calls this bridge. */
+static int qn_refuse_coroutine_call(JSContext *ctx, JSValueConst func_obj,
+                                    JSValue *ret_val)
+{
+    JSObject *p = JS_VALUE_GET_OBJ(func_obj);
+    const char *reason;
+
+    switch (p->class_id) {
+    case JS_CLASS_GENERATOR_FUNCTION:
+        reason = "generator";
+        break;
+    case JS_CLASS_ASYNC_FUNCTION: /* includes JS_EVAL_FLAG_ASYNC closures */
+        reason = "async_function";
+        break;
+    case JS_CLASS_ASYNC_GENERATOR_FUNCTION:
+        reason = "async_generator";
+        break;
+    default:
+        /* Module evaluation calls js_async_function_call directly with a
+         * JS_CLASS_BYTECODE_FUNCTION wrapper already seen at module linking. */
+        return 0;
+    }
+
+    if (qn_policy_init()) {
+        qn_policy_note_fallback("invalid_mode");
+        *ret_val = JS_ThrowInternalError(ctx, "qn: invalid native policy configuration");
+        return 1;
+    }
+    if (qn_policy_mode() == QN_MODE_INTERP)
+        return 0;
+
+    qn_policy_note_fallback(reason);
+    return qn_strict_fallback(ctx, p->u.func.function_bytecode, reason, ret_val);
+}
+
 int qn_try_native(JSContext *ctx, JSFunctionBytecode *b,
                   JSStackFrame *sf, JSValueConst this_obj,
                   JSValueConst new_target, int argc, JSValueConst *argv,
@@ -50,6 +86,10 @@ int qn_try_native(JSContext *ctx, JSFunctionBytecode *b,
 {
     QnEntry *entry;
     uint32_t calls;
+
+    /* Saved frames branch to restart/exception without this hook. */
+    if (flags & JS_CALL_FLAG_GENERATOR)
+        return 0;
 
     if (qn_policy_init()) {
         qn_policy_note_fallback("invalid_mode");
@@ -60,12 +100,11 @@ int qn_try_native(JSContext *ctx, JSFunctionBytecode *b,
     if (qn_policy_mode() == QN_MODE_INTERP)
         return 0;
 
-    /* The non-object JS_CALL_FLAG_GENERATOR resume branch jumps directly to
-     * restart before reaching this bridge.  Keep this check as an invariant
-     * for initial calls and future engine refactors through Phase G. */
-    if (b->func_kind != JS_FUNC_NORMAL || (flags & JS_CALL_FLAG_GENERATOR)) {
-        qn_policy_note_fallback("generator");
-        return qn_strict_fallback(ctx, b, "generator", ret_val);
+    /* Module linking wraps async bytecode in JS_CLASS_BYTECODE_FUNCTION.
+     * Count that wrapper call here, not the subsequent module evaluation. */
+    if (b->func_kind != JS_FUNC_NORMAL) {
+        qn_policy_note_fallback("module_init");
+        return qn_strict_fallback(ctx, b, "module_init", ret_val);
     }
 
     calls = b->qn_state & QN_STATE_COUNT_MASK;

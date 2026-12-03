@@ -1,5 +1,6 @@
 #include "qn.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -18,6 +19,9 @@ typedef struct QnPolicy {
     atomic_uint_fast64_t fallback_no_native;
     atomic_uint_fast64_t fallback_threshold;
     atomic_uint_fast64_t fallback_generator;
+    atomic_uint_fast64_t fallback_async_function;
+    atomic_uint_fast64_t fallback_async_generator;
+    atomic_uint_fast64_t fallback_module_init;
     atomic_uint_fast64_t fallback_invalid_mode;
 } QnPolicy;
 
@@ -67,10 +71,13 @@ static int qn_policy_parse(void)
 
     threshold = getenv("QN_THRESHOLD");
     if (threshold && *threshold) {
+        const char *number = threshold;
+        /* strtoull accepts '-' and may wrap a negative input into range. */
+        while (isspace((unsigned char)*number))
+            number++;
         errno = 0;
-        end = NULL;
-        parsed = strtoull(threshold, &end, 10);
-        if (errno || end == threshold || !end || *end || parsed > UINT32_C(0x7ffffffe)) {
+        parsed = strtoull(number, &end, 10);
+        if (*number == '-' || errno || end == number || *end || parsed > UINT32_C(0x7ffffffe)) {
             fprintf(stderr, "qn: QN_THRESHOLD must be an integer in [0, 2147483646], got '%s'\n",
                     threshold);
             return -1;
@@ -160,6 +167,12 @@ void qn_policy_note_fallback(const char *reason)
         qn_count(&qn_policy.fallback_threshold);
     else if (!strcmp(reason, "generator"))
         qn_count(&qn_policy.fallback_generator);
+    else if (!strcmp(reason, "async_function"))
+        qn_count(&qn_policy.fallback_async_function);
+    else if (!strcmp(reason, "async_generator"))
+        qn_count(&qn_policy.fallback_async_generator);
+    else if (!strcmp(reason, "module_init"))
+        qn_count(&qn_policy.fallback_module_init);
     else if (!strcmp(reason, "invalid_mode"))
         qn_count(&qn_policy.fallback_invalid_mode);
 }
@@ -179,6 +192,9 @@ void qn_policy_dump_stats(FILE *out)
             "fallback.no_native: %llu\n"
             "fallback.threshold: %llu\n"
             "fallback.generator: %llu\n"
+            "fallback.async_function: %llu\n"
+            "fallback.async_generator: %llu\n"
+            "fallback.module_init: %llu\n"
             "fallback.invalid_mode: %llu\n",
             (unsigned long long)qn_count_load(&qn_policy.compiled_functions),
             (unsigned long long)qn_count_load(&qn_policy.native_calls),
@@ -187,6 +203,9 @@ void qn_policy_dump_stats(FILE *out)
             (unsigned long long)qn_count_load(&qn_policy.fallback_no_native),
             (unsigned long long)qn_count_load(&qn_policy.fallback_threshold),
             (unsigned long long)qn_count_load(&qn_policy.fallback_generator),
+            (unsigned long long)qn_count_load(&qn_policy.fallback_async_function),
+            (unsigned long long)qn_count_load(&qn_policy.fallback_async_generator),
+            (unsigned long long)qn_count_load(&qn_policy.fallback_module_init),
             (unsigned long long)qn_count_load(&qn_policy.fallback_invalid_mode));
     fflush(out);
 }

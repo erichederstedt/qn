@@ -27,7 +27,7 @@ def main() -> int:
         raise SystemExit("usage: policy_test.py <qn-run>")
     qn_run = Path(sys.argv[1]).resolve()
 
-    for threshold in ("0", "1", "2147483646"):
+    for threshold in ("0", "1", "2147483646", "+2147483646", " \t2147483646"):
         result = run(qn_run, threshold)
         assert result.returncode == 0, (
             threshold,
@@ -36,7 +36,16 @@ def main() -> int:
             result.stderr,
         )
 
-    for threshold in ("2147483647", "2147483648", "4294967295", "-1", "invalid"):
+    for threshold in (
+        "2147483647",
+        "2147483648",
+        "4294967295",
+        "-1",
+        "-18446744073709551615",
+        " \t-18446744073709551615",
+        "-0",
+        "invalid",
+    ):
         result = run(qn_run, threshold)
         expected = (
             "qn: QN_THRESHOLD must be an integer in [0, 2147483646], "

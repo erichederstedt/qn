@@ -1,5 +1,5 @@
 diff --git a/third_party/quickjs-ng/quickjs.c b/third_party/quickjs-ng/quickjs.c
-index 8cbc85eb..786fd2e7 100644
+index 8cbc85eb..7df9242d 100644
 --- a/third_party/quickjs-ng/quickjs.c
 +++ b/third_party/quickjs-ng/quickjs.c
 @@ -45,6 +45,7 @@
@@ -72,7 +72,47 @@ index 8cbc85eb..786fd2e7 100644
   restart:
      for(;;) {
          int call_argc;
-@@ -65026,3 +65022,6 @@ uintptr_t js_std_cmd(int cmd, ...) {
+@@ -21162,6 +21158,9 @@ static JSValue JS_InvokeFree(JSContext *ctx, JSValue this_val, JSAtom atom,
+     return res;
+ }
+ 
++static int qn_refuse_coroutine_call(JSContext *ctx, JSValueConst func_obj,
++                                    JSValue *ret_val);
++
+ /* JSAsyncFunctionState (used by generator and async functions) */
+ static __exception int async_func_init(JSContext *ctx, JSAsyncFunctionState *s,
+                                        JSValueConst func_obj,
+@@ -21413,6 +21412,9 @@ static JSValue js_call_generator_function(JSContext *ctx, JSValueConst func_obj,
+     JSValue obj, func_ret;
+     JSGeneratorData *s;
+ 
++    if (qn_refuse_coroutine_call(ctx, func_obj, &func_ret))
++        return func_ret;
++
+     s = js_mallocz(ctx, sizeof(*s));
+     if (!s)
+         return JS_EXCEPTION;
+@@ -21617,6 +21619,9 @@ static JSValue js_async_function_call(JSContext *ctx, JSValueConst func_obj,
+     JSValue promise;
+     JSAsyncFunctionData *s;
+ 
++    if (qn_refuse_coroutine_call(ctx, func_obj, &promise))
++        return promise;
++
+     s = js_mallocz(ctx, sizeof(*s));
+     if (!s)
+         return JS_EXCEPTION;
+@@ -22067,6 +22072,9 @@ static JSValue js_async_generator_function_call(JSContext *ctx,
+     JSValue obj, func_ret;
+     JSAsyncGeneratorData *s;
+ 
++    if (qn_refuse_coroutine_call(ctx, func_obj, &func_ret))
++        return func_ret;
++
+     s = js_mallocz(ctx, sizeof(*s));
+     if (!s)
+         return JS_EXCEPTION;
+@@ -65026,3 +65034,6 @@ uintptr_t js_std_cmd(int cmd, ...) {
  #undef malloc
  #undef free
  #undef realloc
