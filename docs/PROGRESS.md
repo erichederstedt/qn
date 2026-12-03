@@ -61,6 +61,16 @@ Phase A is complete and tagged. B1–B3 are merged. The Phase B gate is open; C1
 ## Phase B gate — open
 
 - All three Phase B tasks are merged. The coordinator runs the full check on `main`; a fresh verifier reviews the complete `phase-A-done..main` change. Do not tag from a worker's check. For test262, the stock runner does not emit a function denominator. The only Phase B native installers are hand-written C tests, not functions compiled by the suite.
+- **Coordinator full gate check passed on `main` (`10d68ab7`).** 26 Python tests, 22 CTests, all 60 fixtures, and 0/122 upstream errors in mem and dll. Quick test262: 300/300 identities in each mode. Full interp and mem each preserved 43,003 baseline passes (48,773 selected; 82,224 variants; 34 failing identities and 5,736 configured skips). DLL sample: 1,998 baseline passes preserved out of 2,000 identities, 3,847 variants. No baseline regressions. The D3 stress corpus is absent, not a pass; full mode requested lint but there is no generated C in Phase B.
+- **Decode evidence:** 2,191 compile-only inputs; 1,980 fully analyzed files, three with deferred functions, 207 expected syntax rejections and one known parser mismatch. All records matched the reviewed branch: 7,333 functions accepted, four rejected for unsized dead bytecode. The exact identities/signatures are in `reports/B2.md`; none of these numbers are native-call counts.
+
+| Phase B mode | Corpus stats probes | Compiled functions / native calls | Interpreter fallback calls | Compiled / fallback opcodes |
+|---|---:|---:|---|---|
+| interp | 60/60 | 0 / 0 | 0 (interpreter selected directly) | uninstrumented / uninstrumented |
+| mem | 60/60 | 0 / 0 | 930: 871 `no_native`, 59 `generator` | uninstrumented / uninstrumented |
+| dll | 60/60 | 0 / 0 | 930: 871 `no_native`, 59 `generator` | uninstrumented / uninstrumented |
+
+Generated-function share on test262 is zero by construction at this boundary, **not** a measured ratio with 43,003 tests as its denominator. Remaining gate condition: independent phase-wide review and disposition of findings.
 
 ## Phase C
 
