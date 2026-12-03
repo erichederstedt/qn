@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — Resuming interrupted Phase B workers
+
+The provider quota stopped both workers before either changed files or made a task commit. Continue the same implementation attempts in the existing B2/B3 worktrees with fresh workers using the repository's configured OpenAI models (`e1944ffc`); this is not a failed implementation or a reason to defer either task. B2 owns only the decoder-specific engine adapter and CTest wiring; B3 owns the Python differential reporting path. Neither needs to change B1's execution semantics.
+
 ## 2026-12-03 — Native entry ABI, frame and policy invariants (B1)
 
 - Native entry is exactly `JSValue (*)(JSContext *, JSStackFrame *, JSValueConst this_obj, JSValueConst new_target, int argc, JSValueConst *argv, int flags)`. It returns an owned value like OP_return; JS_EXCEPTION requires a pending exception. A3's by-value ABI check passed, so no out pointer is used.
