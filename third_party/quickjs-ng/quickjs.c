@@ -45,6 +45,7 @@
 #include "cutils.h"
 #include "list.h"
 #include "quickjs.h"
+#include "qn.h"
 #include "libregexp.h"
 #include "dtoa.h"
 
@@ -425,29 +426,6 @@ struct JSRuntime {
     void *libc_opaque;
     JSRuntimeFinalizerState *finalizers;
 };
-
-typedef struct JSStackFrame {
-    struct JSStackFrame *prev_frame; /* NULL if first stack frame */
-    JSValue cur_func; /* current function, JS_UNDEFINED if the frame is detached */
-    JSValue *arg_buf; /* arguments */
-    JSValue *var_buf; /* variables */
-    struct JSVarRef **var_refs; /* references to arguments or local variables */
-    uint8_t *cur_pc; /* only used in bytecode functions : PC of the
-                        instruction after the call */
-    uint16_t var_ref_count; /* number of var refs */
-    uint16_t arg_count;
-    bool is_strict_mode;
-    bool is_constructor; /* true if invoked as a constructor (new) */
-    /* only used in generators. Current stack pointer value. NULL if
-       the function is running. */
-    JSValue *cur_sp;
-    /* only set for coroutine frames (async function / generator /
-       async generator): the GC object owning this heap-allocated frame,
-       NULL for ordinary C-stack frames. Lets a var_ref capturing one of
-       the coroutine's locals keep the (suspended) coroutine reachable by
-       the cycle collector. */
-    struct JSGCObjectHeader *cur_gc_obj;
-} JSStackFrame;
 
 typedef enum {
     JS_GC_OBJ_TYPE_JS_OBJECT,
@@ -890,6 +868,9 @@ typedef struct JSFunctionBytecode {
     int pc2line_len;
     uint8_t *pc2line_buf;
     char *source;
+    /* qn-native entries are process-local and deliberately not serialized. */
+    void *qn_native;
+    uint32_t qn_state;
 } JSFunctionBytecode;
 
 typedef struct JSBoundFunction {
@@ -18187,6 +18168,16 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
     if (check_dump_flag(ctx->rt, JS_DUMP_BYTECODE_STEP))
         print_func_name(b);
 #endif
+
+    /* Native entries start with an empty operand stack and return through the
+       interpreter's own teardown.  Generator resumes branch to restart above
+       and therefore never consult native policy before Phase G. */
+    if (qn_try_native(ctx, b, sf, this_obj, new_target, argc, argv, flags,
+                      &ret_val)) {
+        if (unlikely(JS_IsException(ret_val)))
+            goto exception;
+        goto done;
+    }
 
  restart:
     for(;;) {
@@ -65026,3 +65017,6 @@ uintptr_t js_std_cmd(int cmd, ...) {
 #undef malloc
 #undef free
 #undef realloc
+
+#include "qn_glue.inc"
+#include "qn_ops_all.inc"
