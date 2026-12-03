@@ -68,11 +68,12 @@ void qn_policy_dump_stats(FILE *out);
 int qn_set_native(JSContext *ctx, JSValueConst func_obj, QnEntry *entry);
 
 /* Engine-private bridge, implemented by qn_glue.inc.  A zero return selects
- * the interpreter.  A nonzero return stores the native result in *ret_val. */
+ * the interpreter. A nonzero return stores the native result in *ret_val;
+ * on a generated exception, *sp includes the transferred operand prefix. */
 int qn_try_native(JSContext *ctx, struct JSFunctionBytecode *b,
                   JSStackFrame *sf, JSValueConst this_obj,
                   JSValueConst new_target, int argc, JSValueConst *argv,
-                  int flags, JSValue *ret_val);
+                  int flags, JSValue *ret_val, JSValue **sp);
 
 struct QnDecoded;
 struct QnDecodeError;

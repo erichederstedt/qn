@@ -151,7 +151,7 @@ static int qn_refuse_coroutine_call(JSContext *ctx, JSValueConst func_obj,
 int qn_try_native(JSContext *ctx, JSFunctionBytecode *b,
                   JSStackFrame *sf, JSValueConst this_obj,
                   JSValueConst new_target, int argc, JSValueConst *argv,
-                  int flags, JSValue *ret_val)
+                  int flags, JSValue *ret_val, JSValue **sp)
 {
     QnEntry *entry;
     QnMemImage *image;
@@ -231,7 +231,16 @@ int qn_try_native(JSContext *ctx, JSFunctionBytecode *b,
      * call is active. Pin the old image until even its epilogue is done. */
     image = b->qn_mem.image;
     qn_mem_retain(image);
+    /* cur_sp is otherwise unused on this ordinary frame. Only generated
+     * entries use it, as a per-activation out slot for their exception exit. */
+    if (image)
+        sf->cur_sp = NULL;
     *ret_val = entry(ctx, sf, this_obj, new_target, argc, argv, flags);
+    if (image && sf->cur_sp) {
+        assert(JS_IsException(*ret_val));
+        *sp = sf->cur_sp;
+        sf->cur_sp = NULL;
+    }
     qn_mem_release(image);
     qn_policy_note_native_call(JS_IsException(*ret_val));
     return 1;

@@ -4,7 +4,9 @@
 #include "qn.h"
 #include "qn_decode.h"
 
-#define QN_HELPERS_ABI_VERSION 1u
+/* v2: call leaves fn/current argv owned by the caller on JS_EXCEPTION;
+ * exception_stack transfers their (and other live operands') cleanup. */
+#define QN_HELPERS_ABI_VERSION 2u
 
 /* The generated prelude declares this same table from the same numbered
  * entries. See docs/ADDING_AN_OPCODE.md for the append-only ABI convention. */
@@ -59,7 +61,7 @@ int qn_emit_next_pc(const QnEmitter *e);
 void qn_emitf(QnEmitter *e, const char *fmt, ...);
 /* Emit the post-instruction bytecode PC before a potentially effectful call. */
 void qn_emit_pc(QnEmitter *e);
-/* Return the cleanup label suffix for an error with [0, live) still owned. */
+/* Return the handoff label suffix for an error with [0, live) still owned. */
 int qn_emit_exception(QnEmitter *e, int live);
 /* Reserve reusable mutable argv scratch (at least one slot for call0). */
 void qn_emit_need_argv(QnEmitter *e, int count);

@@ -21,3 +21,15 @@ static int qn_op_poll(JSContext *ctx)
 {
     return js_poll_interrupts(ctx);
 }
+
+/* Bound by the decoded operand capacity. Return the base of this ordinary
+ * frame's real operand buffer; the generated epilogue fills [0, live) with
+ * moves before returning JS_EXCEPTION. No frees, allocation or JS here. */
+static JSValue *qn_op_exception_stack(JSStackFrame *sf, int live)
+{
+    JSFunctionBytecode *b = JS_VALUE_GET_OBJ(sf->cur_func)->u.func.function_bytecode;
+    JSValue *stack = sf->var_buf + b->var_count;
+    assert(live > 0 && live <= b->stack_size);
+    sf->cur_sp = stack + live;
+    return stack;
+}

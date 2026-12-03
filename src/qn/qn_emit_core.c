@@ -9,7 +9,7 @@
 _Static_assert(sizeof(void *) == 8 && sizeof(JSValue) == 16 &&
                offsetof(JSValue, tag) == 8, "C1 requires the Windows x64 JSValue ABI");
 _Static_assert(offsetof(QnHelpers, abi_version) == 0, "abi_version must be first");
-_Static_assert(QN_MEM_MAX_STACK < 63, "cleanup depth bitmap");
+_Static_assert(QN_MEM_MAX_STACK < 63, "exception depth bitmap");
 
 struct QnEmitter {
     const QnDecoded *analysis;
@@ -184,6 +184,8 @@ static void qn_emit_prologue(QnEmitter *out, const QnEmitter *body)
         qn_emitf(out, "    JSValue stk%d;\n", j);
     if (body->argv_slots)
         qn_emitf(out, "    JSValue qn_argv[%d];\n", body->argv_slots);
+    if (body->exception_depths >> 1)
+        qn_emitf(out, "    JSValue *qn_stack;\n");
     qn_emitf(out, "    (void)ctx; (void)qn_bytecode; (void)this_obj; (void)new_target;\n"
              "    (void)argc; (void)argv; (void)flags;\n"
              "    goto qn_b0;\n");
@@ -195,14 +197,26 @@ static void qn_emit_exception_tail(QnEmitter *e)
     bool reached = false;
     if (!e->exception_depths)
         return;
-    for (depth = e->analysis->max_depth; depth >= 0; depth--) {
+    /* Set the real stack extent only on the exception edge. Share stores
+     * between depths; their indices, not store order, give the engine the
+     * interpreter's operand order. The engine is the sole unwinder. */
+    for (depth = e->analysis->max_depth; depth > 0; depth--) {
         if (e->exception_depths & (UINT64_C(1) << depth)) {
-            qn_emitf(e, "qn_exception_%d:\n", depth);
+            qn_emitf(e, "qn_exception_%d:\n"
+                     "    qn_stack = H->exception_stack(sf, %d);\n"
+                     "    goto qn_handoff_%d;\n", depth, depth, depth);
+        }
+    }
+    for (depth = e->analysis->max_depth; depth > 0; depth--) {
+        if (e->exception_depths & (UINT64_C(1) << depth)) {
+            qn_emitf(e, "qn_handoff_%d:\n", depth);
             reached = true;
         }
-        if (reached && depth > 0)
-            qn_emitf(e, "    H->free_value(ctx, stk%d);\n", depth - 1);
+        if (reached)
+            qn_emitf(e, "    qn_stack[%d] = stk%d;\n", depth - 1, depth - 1);
     }
+    if (e->exception_depths & 1)
+        qn_emitf(e, "qn_exception_0:\n");
     qn_emitf(e, "    return QN_EXCEPTION;\n");
 }
 

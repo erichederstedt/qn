@@ -76,7 +76,7 @@ if(BUILD_TESTING)
     add_test(NAME hook_test.anonymous COMMAND $<TARGET_FILE:qn_hook_test> anonymous)
     qn_add_engine_test(qn_native_mem_test tests/c/native_mem_test.c)
     target_compile_definitions(qn_native_mem_test PRIVATE QN_MEM_TESTING)
-    foreach(scenario focused rejected workers threshold)
+    foreach(scenario focused rejected workers threshold catchable uncatchable)
         add_test(NAME qn_mem.${scenario}
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/c/native_mem_test.py"
                 $<TARGET_FILE:qn_native_mem_test> "${CMAKE_CURRENT_BINARY_DIR}" ${scenario}

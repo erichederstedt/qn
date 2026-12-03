@@ -55,6 +55,34 @@ def focused():
     assert native["fallback_opcodes"] is None
 
 
+def exception_order(scenario, expected, *, attempts, calls, exceptions, opcodes):
+    interp = run(scenario, "interp", stats=False)
+    mem = run(scenario, stats=False)
+    assert interp.stdout == mem.stdout and interp.stderr == mem.stderr == b"", (interp, mem)
+    assert mem.stdout.splitlines() == expected, mem
+    control = counters(run(scenario, "interp"), compiled=0, attempts=0,
+                       calls=0, exceptions=0, fallbacks=0)
+    assert control["compiled_opcodes"] is None and control["fallback_opcodes"] is None
+    native = counters(run(scenario), compiled=attempts, attempts=attempts,
+                      calls=calls, exceptions=exceptions, fallbacks=0)
+    for op in opcodes:
+        assert native["compiled_opcodes"].get(op, 0) > 0, (op, native)
+    assert native["fallback_opcodes"] is None
+
+
+def catchable():
+    exception_order("catchable", [
+        b"return=[object Object]100000 events=ASIFRBPL",
+        b"catchable=original object events=ATCIONxypBRFPL",
+    ], attempts=4, calls=5, exceptions=3, opcodes=("call", "call0", "put_arg0", "add"))
+
+
+def uncatchable():
+    exception_order("uncatchable", [
+        b"uncatchable=InternalError: interrupted events=ADXILPFRB",
+    ], attempts=2, calls=2, exceptions=2, opcodes=("call", "put_arg0", "if_false8", "goto8"))
+
+
 def rejected():
     proc = run("negative", strict=False)
     stats = counters(proc, compiled=1, attempts=4, calls=1, exceptions=0, fallbacks=5)
@@ -80,4 +108,4 @@ def threshold():
 
 if __name__ == "__main__":
     {"focused": focused, "rejected": rejected, "workers": workers,
-     "threshold": threshold}[sys.argv[3]]()
+     "threshold": threshold, "catchable": catchable, "uncatchable": uncatchable}[sys.argv[3]]()

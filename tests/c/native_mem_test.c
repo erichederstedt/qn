@@ -300,6 +300,204 @@ static void positive(void)
     puts("six exceptions, reference counts, and cache lifetime: OK");
 }
 
+typedef struct OrderProbe {
+    JSClassID witness_class;
+    JSValue outer, callee, factory, thrown, reenter;
+    bool fail, interrupt;
+    char marks[11], events[64];
+    size_t count;
+} OrderProbe;
+
+static void order_event(OrderProbe *p, char event)
+{
+    assert(p->count + 1 < sizeof(p->events));
+    p->events[p->count++] = event;
+    p->events[p->count] = '\0';
+}
+
+/* Passive embedding observer: no allocation, evaluation or calls into JS. */
+static void order_finalize(JSRuntime *rt, JSValueConst val)
+{
+    OrderProbe *p = JS_GetRuntimeOpaque(rt);
+    const char *mark = JS_GetOpaque(val, p->witness_class);
+    assert(mark);
+    order_event(p, *mark);
+}
+
+static JSValue order_convert(JSContext *ctx, JSValueConst this_val,
+                             int argc, JSValueConst *argv)
+{
+    OrderProbe *p = JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    (void)this_val;
+    (void)argc;
+    (void)argv;
+    check_site(ctx, OP_add);
+    order_event(p, 'N');
+    return JS_Throw(ctx, JS_DupValue(ctx, p->thrown));
+}
+
+static JSValue order_make(JSContext *ctx, JSValueConst this_val,
+                          int argc, JSValueConst *argv)
+{
+    OrderProbe *p = JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    char *mark;
+    JSValue obj;
+    int32_t id;
+    (void)this_val;
+    /* Integer labels keep the fixture in C1's supported opcode subset. */
+    assert(argc == 1 && JS_IsNumber(argv[0]) && !JS_ToInt32(ctx, &id, argv[0]));
+    assert(id >= 0 && id < sizeof(p->marks) - 1);
+    mark = &p->marks[id];
+    obj = JS_NewObjectClass(ctx, p->witness_class);
+    assert(!JS_IsException(obj) && !JS_SetOpaque(obj, mark));
+    if (*mark == 'F') {
+        /* The caller's operand is the sole owner of this transient callee. */
+        JSValue fn = p->callee;
+        p->callee = JS_UNDEFINED;
+        assert(JS_IsFunction(ctx, fn));
+        assert(JS_SetPropertyStr(ctx, fn, "witness", obj) == 1);
+        return fn;
+    }
+    if (*mark == 'x')
+        assert(JS_SetPropertyStr(ctx, obj, "valueOf",
+                                 JS_NewCFunction(ctx, order_convert, "valueOf", 0)) == 1);
+    return obj;
+}
+
+static int order_interrupt(JSContext *ctx, void *opaque)
+{
+    (void)ctx;
+    order_event(opaque, 'X');
+    return 1;
+}
+
+static JSValue order_finish(JSContext *ctx, JSValueConst this_val,
+                            int argc, JSValueConst *argv)
+{
+    JSRuntime *rt = JS_GetRuntime(ctx);
+    OrderProbe *p = JS_GetRuntimeOpaque(rt);
+    (void)this_val;
+    (void)argc;
+    (void)argv;
+    check_site(ctx, OP_call0);
+    if (p->interrupt) {
+        /* Arm after the mutable argument write, before the loop's polls.
+         * Use the real public interrupt API, not a forged exception/PC. */
+        order_event(p, 'D');
+        JS_SetInterruptHandler(rt, order_interrupt, p);
+        return JS_NewInt32(ctx, 0);
+    }
+    if (p->fail) {
+        order_event(p, 'T');
+        return JS_Throw(ctx, JS_DupValue(ctx, p->thrown));
+    }
+    order_event(p, 'S');
+    return JS_NewInt32(ctx, 100000);
+}
+
+static JSValue order_prepare(JSContext *ctx, JSValueConst this_val,
+                             int argc, JSValueConst *argv)
+{
+    OrderProbe *p = JS_GetRuntimeOpaque(JS_GetRuntime(ctx));
+    JSStackFrame *frame = ctx->rt->current_stack_frame->prev_frame;
+    bool outer = JS_IsStrictEqual(ctx, frame->cur_func, p->outer);
+    (void)this_val;
+    assert(argc == 2 && JS_IsStrictEqual(ctx, argv[0], p->thrown) && JS_IsArray(argv[1]));
+    check_site(ctx, outer ? OP_call : OP_call0);
+    order_event(p, outer ? 'O' : 'C');
+    if (outer) {
+        /* The outer frame is still unwinding. Reenter a real bytecode call
+         * that consumes x/y in slow addition, leaving only p to hand off. */
+        check_thrown(ctx, call(ctx, p->reenter, 1, &p->factory), p->thrown);
+        check_entry(p->reenter);
+    }
+    /* With a non-Error throw and undefined trace text, the interpreter can
+     * prepare again at the outer frame; observe both before their releases. */
+    return JS_UNDEFINED;
+}
+
+static JSValue order_call(JSContext *ctx, OrderProbe *p, JSValue finish)
+{
+    JSValue args[] = { p->factory, finish }, ret;
+    assert(JS_IsUndefined(p->callee));
+    p->callee = make_function(ctx,
+        "function edit(a,b,make,finish) {\n"
+        "    var local = make(5);\n" /* I: inner local */
+        "    a = make(6);\n"        /* R: replacement of A */
+        "    var i = finish();\n"
+        "    while (i < 100000) { i = i+1 }\n"
+        "    return i;\n"
+        "}");
+    ret = call(ctx, p->outer, countof(args), args);
+    assert(JS_IsUndefined(p->callee));
+    check_entry(p->outer);
+    return ret;
+}
+
+static void check_events(const OrderProbe *p, const char *outcome, const char *expected)
+{
+    if (strcmp(p->events, expected))
+        fprintf(stderr, "%s order: expected %s, got %s\n", outcome, expected, p->events);
+    assert(!strcmp(p->events, expected));
+    printf("%s events=%s\n", outcome, p->events);
+}
+
+static void exception_order(bool interrupt)
+{
+    JSRuntime *rt;
+    JSContext *ctx = new_context(&rt);
+    OrderProbe p = { .callee = JS_UNDEFINED, .reenter = JS_UNDEFINED,
+                     .interrupt = interrupt, .marks = "LPFABIRpxy" };
+    JSClassDef witness_class = { .class_name = "OrderWitness", .finalizer = order_finalize };
+    JSValue ret, finish = JS_NewCFunction(ctx, order_finish, "finish", 0);
+    size_t final_count;
+
+    JS_SetRuntimeOpaque(rt, &p);
+    JS_NewClassID(rt, &p.witness_class);
+    assert(!JS_NewClass(rt, p.witness_class, &witness_class));
+    p.thrown = JS_NewObject(ctx);
+    JS_SetClassProto(ctx, p.witness_class, JS_GetPrototype(ctx, p.thrown));
+    p.factory = JS_NewCFunction(ctx, order_make, "make", 1);
+    p.outer = make_function(ctx,
+        "function ordered(make,finish) {\n"
+        "    var local = make(0);\n" /* L: outer local */
+        "    return make(1) + make(2)(make(3), make(4), make, finish);\n" /* P + F(A,B,...) */
+        "}");
+    if (interrupt) {
+        ret = order_call(ctx, &p, finish);
+        JS_SetInterruptHandler(rt, NULL, NULL);
+        assert(JS_IsException(ret));
+        ret = JS_GetException(ctx);
+        assert(JS_IsUncatchableError(ret));
+        check_text(ctx, ret, "InternalError: interrupted");
+        check_events(&p, "uncatchable=InternalError: interrupted", "ADXILPFRB");
+    } else {
+        JSValue global = JS_GetGlobalObject(ctx);
+        JSValue error = JS_GetPropertyStr(ctx, global, "Error");
+        check_text(ctx, order_call(ctx, &p, finish), "[object Object]100000");
+        check_events(&p, "return=[object Object]100000", "ASIFRBPL");
+        p.count = 0;
+        p.events[0] = '\0';
+        p.fail = true;
+        p.reenter = make_function(ctx, "function reenter(make){return make(7)+(make(8)+make(9))}");
+        assert(JS_SetPropertyStr(ctx, error, "prepareStackTrace",
+                                 JS_NewCFunction(ctx, order_prepare, "prepareStackTrace", 2)) == 1);
+        check_thrown(ctx, order_call(ctx, &p, finish), p.thrown);
+        check_events(&p, "catchable=original object", "ATCIONxypBRFPL");
+        JS_FreeValue(ctx, error);
+        JS_FreeValue(ctx, global);
+    }
+    final_count = p.count;
+    JS_FreeValue(ctx, p.reenter);
+    JS_FreeValue(ctx, p.outer);
+    JS_FreeValue(ctx, p.thrown);
+    JS_FreeValue(ctx, p.factory);
+    JS_FreeValue(ctx, finish);
+    JS_FreeContext(ctx);
+    JS_FreeRuntime(rt);
+    assert(p.count == final_count); /* no late or duplicate finalization */
+}
+
 static void check_rejected(JSValueConst fn, QnFallback reason, int opcode)
 {
     JSFunctionBytecode *b = bytecode(fn);
@@ -425,10 +623,14 @@ int main(int argc, char **argv)
     _set_abort_behavior(0, _CALL_REPORTFAULT);
     SetErrorMode(SEM_NOGPFAULTERRORBOX | SEM_FAILCRITICALERRORS);
     assert(argc == 2 && !qn_policy_init());
-    if (!strcmp(argv[1], "positive")) {
+    if (!strcmp(argv[1], "positive") || !strcmp(argv[1], "catchable") ||
+        !strcmp(argv[1], "uncatchable")) {
         assert(qn_policy_threshold() == 0);
         assert(qn_policy_mode() == QN_MODE_INTERP || qn_policy_strict_enabled());
-        positive();
+        if (!strcmp(argv[1], "positive"))
+            positive();
+        else
+            exception_order(!strcmp(argv[1], "uncatchable"));
     } else {
         assert(qn_policy_mode() == QN_MODE_MEM);
         if (!strcmp(argv[1], "negative"))

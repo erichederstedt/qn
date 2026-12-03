@@ -9,14 +9,20 @@ static int qn_lower_call(void *opaque)
     int n;
 
     qn_emit_need_argv(e, argc ? argc : 1);
-    /* Move ownership to the contiguous scratch buffer. The stale stack
-     * inputs are not inspected again (including on the exception edge). */
+    /* Move arguments to mutable scratch. Keep the callee until we know
+     * whether this call consumed it. On error restack the *current* argv. */
     for (n = 0; n < argc; n++)
         qn_emitf(e, "    qn_argv[%d] = stk%d;\n", n, base + 1 + n);
     qn_emit_pc(e);
-    qn_emitf(e, "    stk%d = H->call(ctx, stk%d, %d, qn_argv);\n"
-             "    if (stk%d.tag == QN_TAG_EXCEPTION) goto qn_exception_%d;\n",
-             base, base, argc, base, qn_emit_exception(e, base));
+    qn_emitf(e, "    {\n"
+             "        JSValue result = H->call(ctx, stk%d, %d, qn_argv);\n"
+             "        if (result.tag == QN_TAG_EXCEPTION) {\n", base, argc);
+    for (n = 0; n < argc; n++)
+        qn_emitf(e, "            stk%d = qn_argv[%d];\n", base + 1 + n, n);
+    qn_emitf(e, "            goto qn_exception_%d;\n"
+             "        }\n"
+             "        stk%d = result;\n"
+             "    }\n", qn_emit_exception(e, i->depth), base);
     return 0;
 }
 

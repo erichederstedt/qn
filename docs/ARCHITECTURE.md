@@ -33,9 +33,10 @@ compilation and native calls are separate events.
    does not try the same failed compilation again.
 5. Once entered, the function is never replayed in the interpreter.
    `qn_try_native` returns the owned result or `JS_EXCEPTION` with the original
-   pending exception. The original `JS_CallInternal` success/exception labels
-   finish the call. `QN_STRICT=1` instead throws on a **pre-entry** fallback and
-   names the function, reason and (when known) blocker opcode.
+   pending exception and, for generated failures, the surviving operand
+   extent. The original `JS_CallInternal` `done` and `exception` labels
+   finish the call. `QN_STRICT=1` instead throws on a **pre-entry** fallback
+   and names the function, reason and (when known) blocker opcode.
 
 There is no partially native function, OSR, deoptimization or interpreter call
 from an emitter failure. A native `call` opcode can call another function
@@ -70,7 +71,8 @@ separate support list, is the source of truth.
   consuming write transfers a value, publishes it in the real slot and frees
   the old value with the interpreter's `set_value`. The frame and any var
   refs are never copied. Shared teardown still closes var refs and frees owned
-  arguments and locals. The interpreter's `sp` stays at `stack_buf`.
+  arguments and locals. The interpreter's `sp` starts at `stack_buf` and
+  remains there on native success, hand-installed exits and policy refusal.
 - Each B2 block has one C label. An instruction's `depth` and `depth_out`
   determine which named C locals (`stk0`, `stk1`, …) are live. There is no
   dynamic operand-stack pointer or tag/owner bitmap. On each normal incoming
@@ -88,26 +90,39 @@ separate support list, is the source of truth.
   change during a callback. Pure dup and bytecode/constant reads cannot call
   JS and do not need to publish a new PC.
 - Helpers mirror the pinned `JS_CallInternal` cases, including slow paths.
-  Exception cleanup is specified at the **point of failure**, not by the
+  The exception handoff is specified at the **point of failure**, not by the
   opcode's input or output depth. For instance, `add`, `sub`, and `lt`
-  consume both inputs even if conversion throws; they do not leave either
-  input live. The `add_loc` helper borrows the real local slot and consumes
-  only the RHS. It follows the pin's string branch, including reading the
-  local again after conversion.
+  consume both inputs even if conversion throws; the interpreter clears the
+  corresponding slots to `undefined` on that edge. Generated code transfers
+  neither input. `add_loc` borrows the real local slot and consumes only
+  the RHS. It follows the pin's string branch, including reading the local
+  again after conversion.
 - `call` moves its argument values to mutable, contiguous `qn_argv`
   scratch. The helper uses `JS_CallInternal` with flags zero, so the callee
-  may replace its arguments in that array. The helper frees the callee and
-  the **current** argument values on both exits (the interpreter's forward
-  order on success and reverse order on error). The copies left in `stkN`
-  are stale. A callee's exception can leave earlier caller slots live.
-- Per-depth `qn_exception_N` entry labels share a descending cleanup tail.
-  Only the remaining owned prefix `[0, N)` is freed, top-down. These frees
-  preserve the PC of the failing helper; `JS_EXCEPTION` returns to the
-  shared engine exception path with the pending exception intact. There are
-  no native catch targets, iterator closes, finally continuations or
-  coroutine resume edges. B2 marker and edge metadata describes analysis
-  state, not permission to execute those paths. Reject them before entry.
-  E1 owns real unwinding; E4 owns full diagnostic/stack-text parity.
+  may replace its arguments in that array. The helper consumes the callee
+  and the **current** argument values in forward order on success only.
+  On error, the emitter retains the callee, moves the current `qn_argv`
+  values back to their original `stkN` positions, and hands off the full
+  failing call operand set, including any earlier live prefix.
+- Per-depth `qn_exception_N` labels move the remaining owned prefix
+  `[0, N)` to the real operand buffer in stack order. No dup, free or JS
+  call occurs during the transfer. The non-empty tail uses
+  `H->exception_stack` to publish the extent in this ordinary activation's
+  otherwise unused `sf->cur_sp`. The hook initializes and consumes that
+  slot only for its own generated entry, using the active image reference
+  even if a callback replaced the cached entry. It restores the engine's
+  local `sp` and clears the out slot before dispatching to `exception`.
+  Generated locals, argv and the out slot are per activation; there is no
+  global scratch, frame layout change or coroutine handoff.
+- The engine prepares the backtrace before releasing surviving operands.
+  It walks catchable operands top-down; an uncatchable interrupt instead
+  closes frame var refs and releases the frame's owned slots (including
+  live operands) in forward order. Generated tails leave the failing PC
+  and pending exception alone and do not implement any of this logic.
+  There are no native catch targets, iterator closes, finally continuations
+  or coroutine resume edges. B2 marker and edge metadata describes analysis,
+  not permission to execute those paths. Reject them before entry. E1 owns
+  native handlers; E4 owns full diagnostic/stack-text parity.
 
 ## Prelude and helper ABI
 
@@ -127,7 +142,9 @@ An append preserves the established prefix. Changing any existing slot
 (order, signature, semantics or ownership), the entry ABI, or any exposed
 layout is a coordinated ABI change requiring a version bump. New memory
 images are built and bound within one engine build; no module is reused
-across ABI versions or processes. See [Adding an opcode](ADDING_AN_OPCODE.md)
+across ABI versions or processes. Version 2 changes slot 11 (`call`) from
+consuming on both exits to consuming only on success and appends the
+non-throwing `exception_stack` helper at slot 12. See [Adding an opcode](ADDING_AN_OPCODE.md)
 for the exact registration and merge convention.
 
 ## Cache lifetime, threading and tooling
