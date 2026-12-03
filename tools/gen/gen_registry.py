@@ -80,19 +80,16 @@ def main() -> int:
     out_dir = args.out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    registrations: list[tuple[str, str, str]] = []
+    registrations: list[tuple[str, str, Path]] = []
     seen_opcodes: set[str] = set()
     for source in sorted(args.emit_dir.glob("*.c"), key=lambda p: p.as_posix()):
-        text = re.sub(r"/\*.*?\*/|//[^\n]*", "", source.read_text(encoding="utf-8"),
-                      flags=re.DOTALL)
+        text = source.read_text(encoding="utf-8")
         for match in REGISTER_RE.finditer(text):
             opcode, emitter = match.groups()
-            if not opcode.startswith("OP_"):
-                raise ValueError(f"invalid opcode registration {opcode} in {source}")
             if opcode in seen_opcodes:
                 raise ValueError(f"duplicate opcode registration {opcode} in {source}")
             seen_opcodes.add(opcode)
-            registrations.append((opcode, emitter, source.name))
+            registrations.append((opcode, emitter, source.resolve()))
 
     dispatch = [GENERATED]
     for emitter in sorted({emitter for _, emitter, _ in registrations}):
@@ -103,8 +100,8 @@ def main() -> int:
     dispatch.append("    QnOpcode id;")
     if registrations:
         dispatch.append("} qn_opcode_dispatch[] = {")
-        for opcode, emitter, family in registrations:
-            dispatch.append(f'    {{ "{opcode}", {emitter}, QN_{opcode} }}, /* {family} */')
+        for opcode, emitter, source in registrations:
+            dispatch.append(f'    {{ "{opcode}", {emitter}, QN_{opcode} }}, /* {source.name} */')
     else:
         # ISO C needs storage for at least one entry; the logical count is zero.
         dispatch.append("} qn_opcode_dispatch[1] = {")

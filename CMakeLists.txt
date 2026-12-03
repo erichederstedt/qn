@@ -43,26 +43,30 @@ target_compile_options(qn_tcc PRIVATE "/FI${CMAKE_CURRENT_SOURCE_DIR}/src/qn/qn_
 if(BUILD_TESTING)
     add_subdirectory(tests/pdb_smoke)
 
-    add_executable(qn_hook_test
-        tests/c/hook_test.c
-        third_party/quickjs-ng/dtoa.c
-        third_party/quickjs-ng/libregexp.c
-        third_party/quickjs-ng/libunicode.c
-        ${QN_ENGINE_SOURCES}
-    )
-    add_dependencies(qn_hook_test qn_registry_generate)
-    target_include_directories(qn_hook_test PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/include"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/qn"
-        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/quickjs-ng"
-        "${QN_GENERATED_DIR}"
-    )
-    target_compile_definitions(qn_hook_test PRIVATE
-        ENABLE_DUMPS _GNU_SOURCE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0601
-        QN_B1_REGISTRY_PROOF "QN_TCC_RUNTIME_DIR=\"${QN_TINYCC_RUNTIME_DIR}\""
-    )
-    target_link_libraries(qn_hook_test PRIVATE qn::tcc)
-    add_dependencies(qn_hook_test qn_tcc_runtime)
+    # Internal engine tests include the real quickjs.c to inspect private
+    # frames/cache without adding instrumentation to the qjs library API.
+    function(qn_add_engine_test target source)
+        add_executable(${target}
+            ${source}
+            third_party/quickjs-ng/dtoa.c
+            third_party/quickjs-ng/libregexp.c
+            third_party/quickjs-ng/libunicode.c
+            ${QN_ENGINE_SOURCES}
+        )
+        add_dependencies(${target} qn_registry_generate qn_tcc_runtime)
+        target_include_directories(${target} PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/qn"
+            "${CMAKE_CURRENT_SOURCE_DIR}/third_party/quickjs-ng"
+            "${QN_GENERATED_DIR}"
+        )
+        target_compile_definitions(${target} PRIVATE
+            ENABLE_DUMPS _GNU_SOURCE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0601
+            "QN_TCC_RUNTIME_DIR=\"${QN_TINYCC_RUNTIME_DIR}\""
+        )
+        target_link_libraries(${target} PRIVATE qn::tcc)
+    endfunction()
+    qn_add_engine_test(qn_hook_test tests/c/hook_test.c)
     set_target_properties(qn_hook_test PROPERTIES
         OUTPUT_NAME "hook_test" PDB_NAME "hook_test" COMPILE_PDB_NAME "hook_test"
     )
@@ -70,6 +74,15 @@ if(BUILD_TESTING)
     add_test(NAME hook_test.threshold COMMAND $<TARGET_FILE:qn_hook_test> threshold)
     add_test(NAME hook_test.max-threshold COMMAND $<TARGET_FILE:qn_hook_test> max-threshold)
     add_test(NAME hook_test.anonymous COMMAND $<TARGET_FILE:qn_hook_test> anonymous)
+    qn_add_engine_test(qn_native_mem_test tests/c/native_mem_test.c)
+    target_compile_definitions(qn_native_mem_test PRIVATE QN_MEM_TESTING)
+    foreach(scenario focused rejected workers threshold)
+        add_test(NAME qn_mem.${scenario}
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/c/native_mem_test.py"
+                $<TARGET_FILE:qn_native_mem_test> "${CMAKE_CURRENT_BINARY_DIR}" ${scenario}
+        )
+        set_tests_properties(qn_mem.${scenario} PROPERTIES TIMEOUT 90)
+    endforeach()
     add_test(
         NAME qn_policy
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/c/policy_test.py"

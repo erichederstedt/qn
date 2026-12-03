@@ -76,7 +76,7 @@ static QnFallback qn_check_source(const char *source, QnCompileDiagnostic *diagn
     if (n < 0 || n >= (int)sizeof(path))
         goto io_error;
     /* Exclusive creation; no silent overwrite if a previous process left a
-     * file at the same path. C99 mode with explicit binary output on Windows. */
+     * file at the same path. Use binary output for the generated text. */
     file = fopen(path, "wbx");
     if (!file)
         goto io_error;
