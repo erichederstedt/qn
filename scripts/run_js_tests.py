@@ -5,22 +5,23 @@ The reference is the pinned quickjs-ng qjs executable.  For every native mode,
 stdout, stderr, and the numeric exit status are compared as raw values.  The
 runner never normalizes newlines or decodes output before comparing it.
 
-``--mode all`` runs every genuinely available mode and clearly skips backends
-for which no qn-run capability executable exists.  Explicitly requesting an
-unavailable mem/dll backend is an error, not a successful no-op.  In this phase
-that normally means only the interpreter reference is run.
+``--modes interp,mem`` selects modes explicitly; ``--mode all`` (the default)
+runs every available mode and reports any missing qn-run backend as skipped.
+An explicit request for an unavailable mode is an error.  Native requests
+always include the interpreter reference; native mode may use interpreter
+fallback and does not by itself imply any functions were compiled.
 
 Header expectations (near the start of a test):
   // qn: strict            run native code with QN_STRICT=1; fallback is an error
   // qn: min-compiled=N    require QN_STATS to report at least N compiled functions
 
-Expectations are checked only in an actually executed native backend.  A second
-native invocation collects QN_STATS so statistics text cannot contaminate the
-raw differential streams.  Interpreter-only runs report those checks as
-skipped, never as passed.  Empty selected corpora, non-zero reference exits,
-timeouts, crashes, quickjs-ng teardown leak reports, missing statistics, and
-unmet expectations all produce a non-zero exit status.  Failed reference runs
-preserve raw stdout/stderr artifacts and include bounded diagnostics in failures.
+Expectations are checked only in executed native modes.  In differential runs
+a separate qn-run invocation collects QN_STATS for every test and mode,
+including interp, without mixing stats into the raw comparison.  An
+interpreter-only run needs only qjs and does not check expectations or stats.
+Empty selected corpora, non-zero reference exits, timeouts, crashes, quickjs-ng
+teardown leak reports, missing/malformed stats and unmet expectations all fail.
+Failed reference runs preserve raw artifacts and include bounded diagnostics.
 """
 
 from __future__ import annotations
@@ -45,15 +46,11 @@ from qn_common import (
     mode_environment,
     qjs_path,
 )
+from qn_js_stats import format_coverage, parse_stats, summarize_stats
 
 HEADER_RE = re.compile(
     r"^\s*//\s*qn:\s*(strict|min-compiled\s*=\s*([0-9]+))\s*$",
     re.MULTILINE,
-)
-COMPILED_PATTERNS = (
-    re.compile(r"(?im)^\s*compiled(?:\s+functions|\s+function count)?\s*[:=]\s*(\d+)\s*$"),
-    re.compile(r"(?im)^\s*compiled_functions\s*[:=]\s*(\d+)\s*$"),
-    re.compile(r'(?im)^\s*"compiled(?:_functions)?"\s*:\s*(\d+)\s*,?\s*$'),
 )
 
 
@@ -78,16 +75,30 @@ class Failure:
     message: str
 
 
+def parse_modes(value: str) -> list[str]:
+    modes = [mode.strip() for mode in value.split(",")]
+    if any(mode not in MODES for mode in modes) or len(set(modes)) != len(modes):
+        raise argparse.ArgumentTypeError("expected distinct comma-separated modes: interp, mem, dll")
+    return modes
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument(
         "--mode",
         choices=(*MODES, "all"),
         default="all",
-        help="backend to run (default: all genuinely available backends)",
+        help="single mode or all available modes (default: all)",
+    )
+    selection.add_argument(
+        "--modes",
+        type=parse_modes,
+        metavar="MODE[,MODE...]",
+        help="explicit modes from interp,mem,dll (interp is always the reference)",
     )
     parser.add_argument("--qjs", type=Path, help="interpreter qjs executable")
     parser.add_argument("--tests", type=Path, default=ROOT / "tests" / "js", help="corpus root")
@@ -145,9 +156,9 @@ def execute(command: list[str], env: dict[str, str], timeout: float, cwd: Path) 
 def execution_problem(result: Execution) -> str | None:
     if result.timed_out:
         return "process timed out"
-    leaks = find_leaks(result.stdout + b"\n" + result.stderr)
+    leaks = find_leaks(result.stdout) + find_leaks(result.stderr)
     if leaks:
-        return "quickjs-ng leak report: " + b"; ".join(leaks).decode("utf-8", "replace")
+        return "quickjs-ng leak report: " + "; ".join(byte_excerpt(line) for line in leaks)
     if result.returncode != 0:
         return f"process exited with status {result.returncode}"
     return None
@@ -176,16 +187,10 @@ def capture_diagnostics(
     )
 
 
-def compiled_count(result: Execution) -> int | None:
-    text = (result.stdout + b"\n" + result.stderr).decode("utf-8", "replace")
-    values: list[int] = []
-    for pattern in COMPILED_PATTERNS:
-        values.extend(int(match.group(1)) for match in pattern.finditer(text))
-    if not values:
-        return None
-    if any(value != values[0] for value in values):
-        raise ValueError(f"conflicting compiled counts: {values}")
-    return values[0]
+def js_environment(mode: str, *, strict: bool = False, stats: bool = False) -> dict[str, str]:
+    # Do not let inherited stats pollute the raw streams or inherited strict
+    # settings make an unannotated test ineligible for interpreter fallback.
+    return dict(mode_environment(mode), QN_STRICT=str(int(strict)), QN_STATS=str(int(stats)))
 
 
 def short_hash(data: bytes) -> str:
@@ -211,7 +216,7 @@ def run_one(
     expectation = expectation_for(test)
     reference = execute(
         [str(qjs), str(test)],
-        mode_environment("interp"),
+        js_environment("interp"),
         timeout,
         ROOT,
     )
@@ -235,20 +240,27 @@ def run_one(
             "stderr_sha256": hashlib.sha256(reference.stderr).hexdigest(),
         },
         "modes": {},
+        "stats": {},
     }
-    if problem:
+    if problem or not native_modes:
         return record, failures
 
+    runner = find_qn_run(build_dir)
+    if runner is None:  # Defensive: availability may change during a run.
+        failures.extend(
+            Failure(test_id, mode, "qn-run disappeared during testing") for mode in native_modes
+        )
+        return record, failures
+    command = [str(runner), str(test)]
+
+    raw_stderr = {"interp": reference.stderr}
     for mode in native_modes:
-        runner = find_qn_run(build_dir)
-        if runner is None:  # Defensive: availability may change during a run.
-            failures.append(Failure(test_id, mode, "qn-run disappeared during testing"))
-            continue
-        env = mode_environment(mode, strict=expectation.strict)
-        actual = execute([str(runner), str(test)], env, timeout, ROOT)
+        actual = execute(command, js_environment(mode, strict=expectation.strict), timeout, ROOT)
+        raw_stderr[mode] = actual.stderr
         problem = execution_problem(actual)
         if problem:
-            failures.append(Failure(test_id, mode, problem))
+            diagnostics = capture_diagnostics(actual, artifact_dir, test_id, mode)
+            failures.append(Failure(test_id, mode, f"{problem}; {diagnostics}"))
         if actual.returncode != reference.returncode:
             failures.append(
                 Failure(
@@ -272,57 +284,62 @@ def run_one(
                     )
                 )
 
-        mode_record = {
+        record["modes"][mode] = {
             "exit": actual.returncode,
             "stdout_sha256": hashlib.sha256(actual.stdout).hexdigest(),
             "stderr_sha256": hashlib.sha256(actual.stderr).hexdigest(),
             "expectation": "not-requested",
         }
 
+    def collect_stats(mode: str, *, strict: bool = False) -> dict | None:
+        result = execute(command, js_environment(mode, strict=strict, stats=True), timeout, ROOT)
+        problem = execution_problem(result)
+        if not problem:
+            # Drop an exact, already observed program prefix if present. In
+            # particular qn-run may append the trailer to a line with no LF.
+            # Stats-run output never participates in the raw comparison.
+            stderr = result.stderr.removeprefix(raw_stderr[mode])
+            try:
+                return parse_stats(stderr)
+            except ValueError as error:
+                problem = str(error)
+        diagnostics = capture_diagnostics(result, artifact_dir, test_id, f"{mode}.stats")
+        failures.append(Failure(test_id, mode, f"QN_STATS=1: {problem}; {diagnostics}"))
+        return None
+
+    # The reference remains upstream qjs, not this interpreter-mode telemetry run.
+    record["stats"]["interp"] = collect_stats("interp")
+    for mode in native_modes:
+        mode_record = record["modes"][mode]
+        stats = collect_stats(mode, strict=expectation.strict)
+        record["stats"][mode] = stats
         if expectation.strict or expectation.min_compiled is not None:
-            stats_result = execute(
-                [str(runner), str(test)],
-                mode_environment(mode, strict=expectation.strict, stats=True),
-                timeout,
-                ROOT,
-            )
-            stats_problem = execution_problem(stats_result)
-            if stats_problem:
-                failures.append(Failure(test_id, mode, "stats run: " + stats_problem))
-            if stats_result.returncode != 0:
+            mode_record["expectation"] = "checked"
+        if expectation.strict and stats is not None:
+            reasons = stats["fallback_reasons"] or {}
+            opcodes = stats["fallback_opcodes"] or {}
+            if stats["fallbacks"] or any(reasons.values()) or any(opcodes.values()):
+                # Strict can raise a JS exception the program catches. Exit
+                # status/parity alone would then miss the attempted fallback.
                 failures.append(
                     Failure(
                         test_id,
                         mode,
-                        f"strict/stats run exited {stats_result.returncode}; "
-                        "strict fallback or test execution failed",
+                        f"strict fallback: QN_STATS reports {stats['fallbacks']} fallback calls "
+                        f"(reasons={reasons}, opcodes={opcodes})",
                     )
                 )
-            if expectation.min_compiled is not None:
-                try:
-                    count = compiled_count(stats_result)
-                except ValueError as error:
-                    failures.append(Failure(test_id, mode, str(error)))
-                    count = None
-                if count is None and not stats_result.timed_out:
-                    failures.append(
-                        Failure(
-                            test_id,
-                            mode,
-                            "QN_STATS=1 did not provide an unambiguous compiled-function count",
-                        )
+        if expectation.min_compiled is not None:
+            count = stats["compiled_functions"] if stats is not None else None
+            mode_record["compiled"] = count  # Retain the schema-1 annotation field.
+            if count is not None and count < expectation.min_compiled:
+                failures.append(
+                    Failure(
+                        test_id,
+                        mode,
+                        f"compiled {count} functions, required {expectation.min_compiled}",
                     )
-                elif count is not None and count < expectation.min_compiled:
-                    failures.append(
-                        Failure(
-                            test_id,
-                            mode,
-                            f"compiled {count} functions, required {expectation.min_compiled}",
-                        )
-                    )
-                mode_record["compiled"] = count
-            mode_record["expectation"] = "checked"
-        record["modes"][mode] = mode_record
+                )
     return record, failures
 
 
@@ -341,35 +358,33 @@ def main() -> int:
         print(f"error: corpus directory not found: {tests_root}", file=sys.stderr)
         return 2
 
-    available = available_modes(build_dir)
-    if args.mode == "all":
-        selected = available
-        native_modes = [mode for mode in selected if mode != "interp"]
+    # Standalone --qjs does not require the separate test262 executable.
+    available = ["interp", *(mode for mode in available_modes(build_dir) if mode != "interp")]
+    if args.modes is None and args.mode == "all":
+        requested = available
         for mode in ("mem", "dll"):
             if mode not in available:
                 print(f"SKIP {mode}: backend unavailable (no qn-run capability executable)")
     else:
-        if args.mode not in available and not (args.mode == "interp" and qjs.is_file()):
-            print(
-                f"error: requested mode {args.mode!r} is unavailable; refusing to claim a pass",
-                file=sys.stderr,
-            )
-            return 2
-        selected = [args.mode]
-        native_modes = [] if args.mode == "interp" else [args.mode]
+        requested = args.modes if args.modes is not None else [args.mode]
+        for mode in requested:
+            if mode not in available:
+                print(
+                    f"error: requested mode {mode!r} is unavailable; refusing to claim a pass",
+                    file=sys.stderr,
+                )
+                return 2
+    native_modes = [mode for mode in requested if mode != "interp"]
+    selected = ["interp", *native_modes]
 
     tests = sorted(tests_root.rglob("*.js"), key=lambda path: path.as_posix())
     if not tests:
         print(f"error: selected corpus is empty: no *.js files under {tests_root}", file=sys.stderr)
         return 2
-    if "interp" not in selected:
-        # A native-only request still needs its interpreter reference.
-        selected.insert(0, "interp")
-    print(f"Corpus: {len(tests)} tests; executed modes: {', '.join(selected) or 'none'}")
+    print(f"Corpus: {len(tests)} tests; executed modes: {', '.join(selected)}")
     if not native_modes:
         print("Native differential comparison: SKIP (no native backend available/selected)")
-        if tests:
-            print("Strict/min-compiled expectations: SKIP (not checked by an interpreter-only run)")
+        print("Strict/min-compiled expectations: SKIP (not checked by an interpreter-only run)")
 
     records: list[dict] = []
     failures: list[Failure] = []
@@ -404,6 +419,7 @@ def main() -> int:
         print(f"FAIL {failure.mode} {failure.test}: {failure.message}", file=sys.stderr)
 
     failed_tests = {failure.test for failure in failures}
+    coverage_by_mode = summarize_stats(records, selected, len(tests))
     summary = {
         "schema": 1,
         "corpus_count": len(tests),
@@ -412,11 +428,14 @@ def main() -> int:
         "skipped_modes": [mode for mode in ("mem", "dll") if mode not in available],
         "passed": sum(1 for record in records if record["test"] not in failed_tests),
         "failures": len(failed_tests),
-        "coverage": "unavailable: full-corpus QN_STATS collection requires a native backend",
+        # Keep coverage a display string for check.py and other schema-1 readers.
+        "coverage": format_coverage(coverage_by_mode, interpreter_only=not native_modes),
+        "coverage_by_mode": coverage_by_mode,
         "results": records,
     }
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    print(summary["coverage"])
     print(f"Result: {summary['passed']}/{len(tests)} without harness/differential failures")
     print(f"JSON report: {args.report}")
     return 1 if failures else 0

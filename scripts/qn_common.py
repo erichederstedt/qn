@@ -22,6 +22,8 @@ LEAK_PATTERNS = tuple(
         rb"^Atom leaks:",
         rb"^String leaks:",
         rb"^Memory leak:\s*[1-9][0-9]*\s+bytes lost",
+        # JS_FreeRuntime prefixes allocator reports with rt_info when set.
+        rb"^[^\r\n]+:1: Memory leak: -?[0-9]+ bytes lost in [1-9][0-9]* blocks?\r?$",
         rb"atom leakage:",
         rb"string leakage:",
     )
