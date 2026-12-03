@@ -1,5 +1,5 @@
 diff --git a/third_party/quickjs-ng/quickjs.c b/third_party/quickjs-ng/quickjs.c
-index 8cbc85eb..fb1c3728 100644
+index 8cbc85eb..786fd2e7 100644
 --- a/third_party/quickjs-ng/quickjs.c
 +++ b/third_party/quickjs-ng/quickjs.c
 @@ -45,6 +45,7 @@
@@ -50,7 +50,7 @@ index 8cbc85eb..fb1c3728 100644
  } JSFunctionBytecode;
  
  typedef struct JSBoundFunction {
-@@ -18188,6 +18169,16 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
+@@ -18188,6 +18169,21 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
          print_func_name(b);
  #endif
  
@@ -59,15 +59,20 @@ index 8cbc85eb..fb1c3728 100644
 +       and therefore never consult native policy before Phase G. */
 +    if (qn_try_native(ctx, b, sf, this_obj, new_target, argc, argv, flags,
 +                      &ret_val)) {
-+        if (unlikely(JS_IsException(ret_val)))
++        if (unlikely(JS_IsException(ret_val))) {
++            /* qn_try_native installs an entry PC immediately before the call.
++               Preserve a more precise PC installed by generated native code;
++               pre-call policy errors use the same valid entry position. */
++            pc = sf->cur_pc ? sf->cur_pc : b->byte_code_buf + 1;
 +            goto exception;
++        }
 +        goto done;
 +    }
 +
   restart:
      for(;;) {
          int call_argc;
-@@ -65026,3 +65017,6 @@ uintptr_t js_std_cmd(int cmd, ...) {
+@@ -65026,3 +65022,6 @@ uintptr_t js_std_cmd(int cmd, ...) {
  #undef malloc
  #undef free
  #undef realloc

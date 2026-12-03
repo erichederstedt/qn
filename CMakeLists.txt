@@ -74,13 +74,20 @@ if(BUILD_TESTING)
         "${QN_GENERATED_DIR}"
     )
     target_compile_definitions(qn_hook_test PRIVATE
-        _GNU_SOURCE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0601
+        ENABLE_DUMPS _GNU_SOURCE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0601
     )
     set_target_properties(qn_hook_test PROPERTIES
         OUTPUT_NAME "hook_test" PDB_NAME "hook_test" COMPILE_PDB_NAME "hook_test"
     )
     add_test(NAME hook_test COMMAND $<TARGET_FILE:qn_hook_test>)
     add_test(NAME hook_test.threshold COMMAND $<TARGET_FILE:qn_hook_test> threshold)
+    add_test(NAME hook_test.max-threshold COMMAND $<TARGET_FILE:qn_hook_test> max-threshold)
+    add_test(NAME hook_test.anonymous COMMAND $<TARGET_FILE:qn_hook_test> anonymous)
+    add_test(
+        NAME qn_policy
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/c/policy_test.py"
+            $<TARGET_FILE:qn-run>
+    )
 
     add_test(NAME quickjs-ng.api COMMAND $<TARGET_FILE:api-test>)
     add_test(NAME quickjs-ng.lre COMMAND $<TARGET_FILE:lre-test>)

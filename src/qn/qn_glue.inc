@@ -36,7 +36,7 @@ static int qn_strict_fallback(JSContext *ctx, JSFunctionBytecode *b,
         return 0;
     name = JS_AtomToCString(ctx, b->func_name);
     *ret_val = JS_ThrowInternalError(ctx, "qn strict fallback: %s (%s)",
-                                     name ? name : "<anonymous>", reason);
+                                     name && *name ? name : "<anonymous>", reason);
     JS_FreeCString(ctx, name);
     return 1;
 }
@@ -80,6 +80,11 @@ int qn_try_native(JSContext *ctx, JSFunctionBytecode *b,
         return qn_strict_fallback(ctx, b, "threshold", ret_val);
     }
 
+    /* A bytecode function always has at least its return opcode.  Point just
+     * past byte offset 0 so both backtrace implementations' `cur_pc - buf - 1`
+     * arithmetic yields the valid entry position 0.  Generated entries may
+     * replace this with a more precise PC before any throwing/helper call. */
+    sf->cur_pc = b->byte_code_buf + 1;
     *ret_val = entry(ctx, sf, this_obj, new_target, argc, argv, flags);
     qn_policy_note_native_call(JS_IsException(*ret_val));
     return 1;

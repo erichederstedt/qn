@@ -70,8 +70,8 @@ static int qn_policy_parse(void)
         errno = 0;
         end = NULL;
         parsed = strtoull(threshold, &end, 10);
-        if (errno || end == threshold || !end || *end || parsed > UINT32_MAX) {
-            fprintf(stderr, "qn: QN_THRESHOLD must be an integer in [0, 4294967295], got '%s'\n",
+        if (errno || end == threshold || !end || *end || parsed > UINT32_C(0x7ffffffe)) {
+            fprintf(stderr, "qn: QN_THRESHOLD must be an integer in [0, 2147483646], got '%s'\n",
                     threshold);
             return -1;
         }
