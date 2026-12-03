@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase A is complete and tagged. B1 is merged; B2 decoder/analysis and B3 differential modes are running in parallel.
+Phase A is complete and tagged. B1 and B3 are merged. B2 (decoder and analysis) is the remaining Phase B task and the dependency for C1.
 
 ## Startup log
 
@@ -50,3 +50,4 @@ Phase A is complete and tagged. B1 is merged; B2 decoder/analysis and B3 differe
 - Residual B1 boundaries: generated C/memory compilation belongs to C1 and DLL loading to D1; ordinary mem/dll functions still universally fall back. Native entry PC denotes bytecode offset 0 until generated code refines it before throwing/user-code helpers; full stack parity is E4. Native pointers are process-local and DLLs must never unload. Generator/async native execution remains Phase G. Atomic stats dumps are not transactional snapshots.
 - **B2/B3 resumed after the provider switch.** Recovery found both task branches clean at `bb896baf`, with no implementation commits or worker reports. The OpenAI agent configuration on `main` (`e1944ffc`) is retained. The existing task branches/worktrees are reused; the Phase A tag and B1 merge do not need to be redone.
 - **B3 in review.** The worker reports 60/60 fixtures with identical raw output and exit status; each native-mode run measured 871 `no_native` and 59 `generator` fallback calls, zero compilations and no opcode counters. Review is checking the raw comparisons and the separate statistics runs against the same B1 engine.
+- **B3 merged (`b2b5bb91`).** The coordinator reproduced `--modes interp,mem`, verified the all-mode JSON, and passed the quick check before and after the merge: 26 Python tests, 18/18 CTest, 60/60 JS fixtures and zero regressions among 300 test262 identities (589 variants) in each of interp/mem/dll. All 60 fixtures supplied stats in each mode; mem and dll each recorded 930 fallback calls and zero compiled functions. This is measured fallback behavior, not native opcode coverage. No baselines or fixtures changed. Report: `reports/B3.md`; B2 continues independently.

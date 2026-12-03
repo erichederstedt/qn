@@ -2,6 +2,12 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — JS parity and statistics are separate measurements (B3)
+
+Compare qjs's stdout, stderr and exit code against each requested qn-run mode with statistics disabled and threshold zero. Use separate `QN_STATS=1` invocations for each fixture in differential runs, including an interpreter-mode control. Require a valid stderr statistics trailer; a missing probe is a failure, not zero compilations. On strict fixtures, a fallback still fails the test even if JS catches the exception.
+
+Preserve the schema-1 `coverage` string used by `check.py`; `coverage_by_mode` and per-fixture `stats` carry the numeric evidence. Fallback reasons count **calls**, not functions or opcodes. An absent opcode histogram is `null` (uninstrumented). Future emitters can supply `compiled_opcode.<name>` and `fallback_opcode.<name>` rows once they actually measure those events.
+
 ## 2026-12-03 — Resuming interrupted Phase B workers
 
 The provider quota stopped both workers before either changed files or made a task commit. Continue the same implementation attempts in the existing B2/B3 worktrees with fresh workers using the repository's configured OpenAI models (`e1944ffc`); this is not a failed implementation or a reason to defer either task. B2 owns only the decoder-specific engine adapter and CTest wiring; B3 owns the Python differential reporting path. Neither needs to change B1's execution semantics.
