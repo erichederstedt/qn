@@ -1,0 +1,2 @@
+/* B1 registry proof; no runtime helper is installed by the skeleton. */
+QN_HELPER(qn_dummy_helper)
