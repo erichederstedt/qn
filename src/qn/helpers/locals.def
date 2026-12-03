@@ -1,0 +1,2 @@
+QN_HELPER(2, JSValue, dup_value, (JSValueConst value))
+QN_HELPER(3, void, set_value, (JSContext *ctx, JSValue *dst, JSValue value))

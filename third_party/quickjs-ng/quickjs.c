@@ -871,6 +871,7 @@ typedef struct JSFunctionBytecode {
     /* qn-native entries are process-local and deliberately not serialized. */
     void *qn_native;
     uint32_t qn_state;
+    QnMemCache qn_mem;
 } JSFunctionBytecode;
 
 typedef struct JSBoundFunction {
@@ -37230,10 +37231,13 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
 
 #endif // QJS_DISABLE_PARSER
 
+static void qn_drop_cached_entry(JSFunctionBytecode *b);
+
 static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
 {
     int i;
 
+    qn_drop_cached_entry(b);
     if (b->byte_code_buf)
         free_bytecode_atoms(rt, b->byte_code_buf, b->byte_code_len, true);
 

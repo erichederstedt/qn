@@ -1,0 +1,4 @@
+QN_HELPER(5, JSValue, add, (JSContext *ctx, JSValue lhs, JSValue rhs))
+QN_HELPER(6, JSValue, sub, (JSContext *ctx, JSValue lhs, JSValue rhs))
+QN_HELPER(7, JSValue, lt, (JSContext *ctx, JSValue lhs, JSValue rhs))
+QN_HELPER(8, int, add_local, (JSContext *ctx, JSValue *local, JSValue rhs))

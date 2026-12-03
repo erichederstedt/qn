@@ -1,0 +1,4 @@
+QN_HELPER(0, uint8_t *, bytecode, (JSStackFrame *sf))
+QN_HELPER(1, void, free_value, (JSContext *ctx, JSValue value))
+QN_HELPER(9, int, to_bool_free, (JSContext *ctx, JSValue value))
+QN_HELPER(10, int, poll, (JSContext *ctx))

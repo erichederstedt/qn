@@ -20,8 +20,11 @@ target_compile_definitions(qjs PRIVATE ENABLE_DUMPS)
 
 include(cmake/registry.cmake)
 add_dependencies(qjs qn_registry_generate)
-target_sources(qjs PRIVATE src/qn/qn_policy.c ${QN_EMIT_SOURCES})
-target_sources(qjs PRIVATE src/qn/qn_decode.c)
+set(QN_ENGINE_SOURCES
+    src/qn/qn_policy.c src/qn/qn_decode.c src/qn/qn_emit_core.c src/qn/qn_driver.c
+    ${QN_EMIT_SOURCES}
+)
+target_sources(qjs PRIVATE ${QN_ENGINE_SOURCES})
 target_include_directories(qjs PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/qn"
@@ -30,18 +33,22 @@ target_include_directories(qjs PRIVATE
 add_subdirectory(tools/qn-run)
 
 include(cmake/tinycc.cmake)
+target_link_libraries(qjs PRIVATE qn::tcc)
+target_compile_definitions(qjs PRIVATE "QN_TCC_RUNTIME_DIR=\"${QN_TINYCC_RUNTIME_DIR}\"")
+add_dependencies(qjs qn_tcc_runtime)
+# Work around the pin's invalid Windows MEM_RELEASE size without editing
+# TinyCC. Required for freeing relocated images, including failed installs.
+target_compile_options(qn_tcc PRIVATE "/FI${CMAKE_CURRENT_SOURCE_DIR}/src/qn/qn_driver_win.h")
 
 if(BUILD_TESTING)
     add_subdirectory(tests/pdb_smoke)
 
     add_executable(qn_hook_test
         tests/c/hook_test.c
-        src/qn/qn_policy.c
-        src/qn/qn_decode.c
         third_party/quickjs-ng/dtoa.c
         third_party/quickjs-ng/libregexp.c
         third_party/quickjs-ng/libunicode.c
-        ${QN_EMIT_SOURCES}
+        ${QN_ENGINE_SOURCES}
     )
     add_dependencies(qn_hook_test qn_registry_generate)
     target_include_directories(qn_hook_test PRIVATE
@@ -52,7 +59,10 @@ if(BUILD_TESTING)
     )
     target_compile_definitions(qn_hook_test PRIVATE
         ENABLE_DUMPS _GNU_SOURCE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0601
+        QN_B1_REGISTRY_PROOF "QN_TCC_RUNTIME_DIR=\"${QN_TINYCC_RUNTIME_DIR}\""
     )
+    target_link_libraries(qn_hook_test PRIVATE qn::tcc)
+    add_dependencies(qn_hook_test qn_tcc_runtime)
     set_target_properties(qn_hook_test PROPERTIES
         OUTPUT_NAME "hook_test" PDB_NAME "hook_test" COMPILE_PDB_NAME "hook_test"
     )
