@@ -2,6 +2,13 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-03 — TinyCC pin and generated-DLL runtime
+
+- TinyCC `mob` is pinned at `79ba990875c3c316f8cd06672896063e38f40887` (`0.9.28rc`), vendored unmodified with LGPL-2.1-or-later license files. No patches were needed in A2; future source edits must retain equivalent patches. Final packaging must preserve applicable static-linking/distribution obligations.
+- `cmake/tinycc.cmake` builds `qn_tcc`/`qn::tcc` with `ONE_SOURCE=1`, `TCC_TARGET_X86_64`, `TCC_TARGET_PE`, and `CONFIG_TCC_PREDEFS=0`; it stages `tcc.exe` with executable-relative include/lib runtime data. The coordinator added the root `include(cmake/tinycc.cmake)` glue after A1/A2 merged.
+- TCC's runtime archive/support objects are intentionally ELF64 x86-64 even though the host static library and final DLLs are PE/COFF. Embedders must call `tcc_set_lib_path` with the staged runtime directory.
+- Prefer qn DLLs built with `-nostdlib -Wl,-entry=DllMain` and a generated no-op `DllMain`. This bypasses CRT startup and unused imports. The generated prelude must supply `memset` and `memcpy`; probes observed an implicit `memset`, while tested x64 struct copies were inline. No-import code must avoid unresolved CRT/bounds-checking helpers.
+
 ## 2026-12-03 — Engine and toolchain pin
 
 - quickjs-ng is pinned to release **v0.18.0**, commit `d7215b0ad3fc2c562e8317fd9bca058fd4863804`, vendored byte-for-byte from the release archive (SHA-256 `28bcd89aa3683fd2a946537e5ce3f11cc46b5cbf3383c7561aaef3df5ff9f1dd`). No engine submodule or source modifications were introduced in A1.

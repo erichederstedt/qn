@@ -18,6 +18,8 @@ add_subdirectory(third_party/quickjs-ng)
 # definition.  Its API tests additionally use JS_ABORT_ON_LEAKS.
 target_compile_definitions(qjs PRIVATE ENABLE_DUMPS)
 
+include(cmake/tinycc.cmake)
+
 if(BUILD_TESTING)
     add_test(NAME quickjs-ng.api COMMAND $<TARGET_FILE:api-test>)
     add_test(NAME quickjs-ng.lre COMMAND $<TARGET_FILE:lre-test>)
