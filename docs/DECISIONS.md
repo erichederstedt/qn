@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-04 — Temporarily cap implementation workers at three during the review queue
+
+`MAX_WORKERS=3` while the C11 timed comparison and the independent C4, C8 and D1 reviews are pending. Four simultaneous worker branches each reported a first quick invocation exceeding its outer 120–180 s shell allowance, then passed on rerun; these were not conformance failures. There are also multiple fresh verifier builds on this 6-core host. Limit verifier builds to two in flight, cap per-build parallelism, and do not overlap multi-hour full gates. Keep ready work going up to the reduced cap; restore four when the heavy comparison and review queue clear. The actual C11 full comparison still uses the original eight runner jobs.
+
 ## 2026-12-04 — Distribute the slow full-mem tests without changing what is checked
 
 The bounded C10 pair made 120 real clang-cl calls for 120 generated units. Startup/driver cost is substantial; validating a captured unit took about as long as `clang-cl --version` in the small probe. Separation into two jobs reduced the three-trial median by 14.9% at equal work. Try the runner-only change first: submit the two executable Unicode-comment identities early and independently for parallel full mem. Keep the same `-a` variants, runner diagnostics, real pre-entry lint and exact baseline, and measure the full gate before stating a speedup. One observed distinct C input is not a license to skip future per-unit validation.
