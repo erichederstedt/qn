@@ -2,6 +2,12 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-04 — A successful tail call still owns the caller's operands
+
+The pin's terminal calls jump directly to `done` on success; they do not take the non-tail call's success path that immediately frees the inputs. The result is separate from the receiver/callee, updated arguments and any earlier operands still on the frame. Leave both tail opcodes interpreted until C16 can transfer that live prefix to the existing normal teardown on the generated activation actually invoked. Do not change the exceptional slot-12 handoff or simulate the order by freeing values early.
+
+Treat C6's helper tests for construction and spread as helper tests. Require the original constructor/property caller on the C5/C7 integrated tree; do not activate spread `apply` on `main` without generated execution evidence. C17 tracks the ordinary source forms that also need the iterator family's `append`.
+
 ## 2026-12-04 — Attribute test262 artifacts to the run that produced them
 
 The collector waits on the current plan's jobs; an output directory is not itself a manifest of those jobs. A shorter plan can leave older, higher-numbered chunk files on disk. For timed comparisons, start with a fresh capture, verify the expected stage and chunk inventory, and compare by exact identity, variant and multiline failure record. Do not silently include stale files, delete existing diagnostic evidence, or treat a flushed timing line as a verdict. The unified `check.py` log buffers a step's stdout/stderr; live streaming is outside C11.
