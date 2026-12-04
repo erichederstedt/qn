@@ -21,7 +21,7 @@
 | C4 | review | C | C1 | Arithmetic, comparisons and type predicates |
 | C5 | review | C | C1 | Control flow and operand-stack shuffles |
 | C6 | review | C | C1 | Calls, construction, apply and argument arrays |
-| C7 | running | C | C1 | Objects and property access |
+| C7 | review | C | C1 | Objects and property access |
 | C8 | review | C | C1 | Closures and captured variable references |
 | C9 | review | C | C1 | Globals and declarations |
 | C10 | merged | C | C1 | Find and reduce the full test262 gate's long tail |
