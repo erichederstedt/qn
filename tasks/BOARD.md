@@ -23,7 +23,7 @@
 | C6 | review | C | C1 | Calls, construction, apply and argument arrays |
 | C7 | review | C | C1 | Objects and property access |
 | C8 | review | C | C1 | Closures and captured variable references |
-| C9 | review | C | C1 | Globals and declarations |
+| C9 | running | C | C1 | Globals and declarations |
 | C10 | merged | C | C1 | Find and reduce the full test262 gate's long tail |
 | C11 | review | C | C10 | Schedule the long full-mem test262 identities independently |
 | C12 | deferred | C | C8, C5, C6 | Revisit captured lexical this initialization |
