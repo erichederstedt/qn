@@ -871,6 +871,7 @@ typedef struct JSFunctionBytecode {
     /* qn-native entries are process-local and deliberately not serialized. */
     void *qn_native;
     uint32_t qn_state;
+    QnMemCache qn_mem;
 } JSFunctionBytecode;
 
 typedef struct JSBoundFunction {
@@ -18173,11 +18174,13 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
        interpreter's own teardown.  Generator resumes branch to restart above
        and therefore never consult native policy before Phase G. */
     if (qn_try_native(ctx, b, sf, this_obj, new_target, argc, argv, flags,
-                      &ret_val)) {
+                      &ret_val, &sp)) {
         if (unlikely(JS_IsException(ret_val))) {
             /* qn_try_native installs an entry PC immediately before the call.
-               Preserve a more precise PC installed by generated native code;
-               pre-call policy errors use the same valid entry position. */
+               Preserve a more precise PC installed by generated native code.
+               sp includes any live native operands, for the same backtrace
+               and cleanup ordering as the interpreter. Pre-call policy
+               errors use the valid entry position and an empty stack. */
             pc = sf->cur_pc ? sf->cur_pc : b->byte_code_buf + 1;
             goto exception;
         }
@@ -37230,10 +37233,13 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
 
 #endif // QJS_DISABLE_PARSER
 
+static void qn_drop_cached_entry(JSFunctionBytecode *b);
+
 static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
 {
     int i;
 
+    qn_drop_cached_entry(b);
     if (b->byte_code_buf)
         free_bytecode_atoms(rt, b->byte_code_buf, b->byte_code_len, true);
 

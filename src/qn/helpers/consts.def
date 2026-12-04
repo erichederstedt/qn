@@ -1,0 +1,1 @@
+QN_HELPER(4, JSValue, constant, (JSStackFrame *sf, uint32_t index))

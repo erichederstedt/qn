@@ -29,6 +29,15 @@ typedef struct JSStackFrame {
 } JSStackFrame;
 
 struct JSFunctionBytecode;
+struct QnMemImage;
+
+/* Process-local bytecode cache, zeroed with JSFunctionBytecode and never
+ * serialized. The rejection does not occupy bits in B1's qn_state. */
+typedef struct QnMemCache {
+    struct QnMemImage *image;
+    uint16_t rejection;
+    uint16_t blocker_plus_one;
+} QnMemCache;
 
 /* The entry returns an owned JSValue, exactly like OP_return.  On
  * JS_EXCEPTION it must leave the pending exception in ctx. */
@@ -52,7 +61,6 @@ int qn_policy_strict_enabled(void);
 
 void qn_policy_note_compiled(void);
 void qn_policy_note_native_call(int is_exception);
-void qn_policy_note_fallback(const char *reason);
 void qn_policy_dump_stats(FILE *out);
 
 /* Install or clear a hand-written/native-driver entry on a bytecode function.
@@ -60,11 +68,12 @@ void qn_policy_dump_stats(FILE *out);
 int qn_set_native(JSContext *ctx, JSValueConst func_obj, QnEntry *entry);
 
 /* Engine-private bridge, implemented by qn_glue.inc.  A zero return selects
- * the interpreter.  A nonzero return stores the native result in *ret_val. */
+ * the interpreter. A nonzero return stores the native result in *ret_val;
+ * on a generated exception, *sp includes the transferred operand prefix. */
 int qn_try_native(JSContext *ctx, struct JSFunctionBytecode *b,
                   JSStackFrame *sf, JSValueConst this_obj,
                   JSValueConst new_target, int argc, JSValueConst *argv,
-                  int flags, JSValue *ret_val);
+                  int flags, JSValue *ret_val, JSValue **sp);
 
 struct QnDecoded;
 struct QnDecodeError;
@@ -80,12 +89,12 @@ typedef void QnDecodeVisitor(void *opaque, const char *name, int nesting,
 int qn_decode_compiled(JSContext *ctx, JSValueConst compiled,
                        QnDecodeVisitor *visitor, void *opaque);
 
-/* B1 registry ABI.  Later emitter phases may replace the opaque context with
- * their real emitter state without changing the registration scanner. */
+/* Emitter operand is struct QnEmitter *; the B1 dummy also accepts NULL. */
 typedef int QnEmitOpcode(void *opaque);
 
-/* The Python registry generator scans this spelling; C sees the prototype. */
-#define QN_REGISTER_OP(opcode, emitter) QnEmitOpcode emitter
+/* The generator requires one distinct emitter symbol per opcode. In C this
+ * can introduce either a declaration or the definition of its thin shim. */
+#define QN_REGISTER_OP(opcode, emitter) int emitter(void *opaque)
 
 #ifdef __cplusplus
 }

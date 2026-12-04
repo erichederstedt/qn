@@ -1,0 +1,1 @@
+QN_HELPER(11, JSValue, call, (JSContext *ctx, JSValue fn, int argc, JSValue *argv))

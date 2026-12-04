@@ -1,0 +1,38 @@
+/* qn generated C; pinned Windows x64, unboxed JSValue. No host headers. */
+typedef _Bool bool;
+typedef unsigned char uint8_t;
+typedef unsigned short uint16_t;
+typedef int int32_t;
+typedef unsigned int uint32_t;
+typedef long long int64_t;
+typedef unsigned long long uint64_t;
+typedef struct JSContext JSContext;
+@VALUE@
+typedef JSValue JSValueConst;
+@FRAME@
+
+typedef struct QnHelpers {
+    uint32_t abi_version;
+@HELPERS@
+} QnHelpers;
+
+static const QnHelpers *H;
+
+/* Freestanding compiler support: TinyCC can lower aggregate operations to
+ * these byte routines. No CRT imports or JS runtime symbols are needed. */
+void *memset(void *dst, int value, uint64_t count)
+{
+    volatile unsigned char *p = dst;
+    while (count--)
+        *p++ = (unsigned char)value;
+    return dst;
+}
+
+void *memcpy(void *dst, const void *src, uint64_t count)
+{
+    volatile unsigned char *p = dst;
+    const unsigned char *q = src;
+    while (count--)
+        *p++ = *q++;
+    return dst;
+}

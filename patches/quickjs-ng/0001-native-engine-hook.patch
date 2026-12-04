@@ -1,5 +1,5 @@
 diff --git a/third_party/quickjs-ng/quickjs.c b/third_party/quickjs-ng/quickjs.c
-index 8cbc85eb..7df9242d 100644
+index 8cbc85eb..d9804361 100644
 --- a/third_party/quickjs-ng/quickjs.c
 +++ b/third_party/quickjs-ng/quickjs.c
 @@ -45,6 +45,7 @@
@@ -40,17 +40,18 @@ index 8cbc85eb..7df9242d 100644
  typedef enum {
      JS_GC_OBJ_TYPE_JS_OBJECT,
      JS_GC_OBJ_TYPE_FUNCTION_BYTECODE,
-@@ -890,6 +868,9 @@ typedef struct JSFunctionBytecode {
+@@ -890,6 +868,10 @@ typedef struct JSFunctionBytecode {
      int pc2line_len;
      uint8_t *pc2line_buf;
      char *source;
 +    /* qn-native entries are process-local and deliberately not serialized. */
 +    void *qn_native;
 +    uint32_t qn_state;
++    QnMemCache qn_mem;
  } JSFunctionBytecode;
  
  typedef struct JSBoundFunction {
-@@ -18188,6 +18169,21 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
+@@ -18188,6 +18170,23 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
          print_func_name(b);
  #endif
  
@@ -58,11 +59,13 @@ index 8cbc85eb..7df9242d 100644
 +       interpreter's own teardown.  Generator resumes branch to restart above
 +       and therefore never consult native policy before Phase G. */
 +    if (qn_try_native(ctx, b, sf, this_obj, new_target, argc, argv, flags,
-+                      &ret_val)) {
++                      &ret_val, &sp)) {
 +        if (unlikely(JS_IsException(ret_val))) {
 +            /* qn_try_native installs an entry PC immediately before the call.
-+               Preserve a more precise PC installed by generated native code;
-+               pre-call policy errors use the same valid entry position. */
++               Preserve a more precise PC installed by generated native code.
++               sp includes any live native operands, for the same backtrace
++               and cleanup ordering as the interpreter. Pre-call policy
++               errors use the valid entry position and an empty stack. */
 +            pc = sf->cur_pc ? sf->cur_pc : b->byte_code_buf + 1;
 +            goto exception;
 +        }
@@ -72,7 +75,7 @@ index 8cbc85eb..7df9242d 100644
   restart:
      for(;;) {
          int call_argc;
-@@ -21162,6 +21158,9 @@ static JSValue JS_InvokeFree(JSContext *ctx, JSValue this_val, JSAtom atom,
+@@ -21162,6 +21161,9 @@ static JSValue JS_InvokeFree(JSContext *ctx, JSValue this_val, JSAtom atom,
      return res;
  }
  
@@ -82,7 +85,7 @@ index 8cbc85eb..7df9242d 100644
  /* JSAsyncFunctionState (used by generator and async functions) */
  static __exception int async_func_init(JSContext *ctx, JSAsyncFunctionState *s,
                                         JSValueConst func_obj,
-@@ -21413,6 +21412,9 @@ static JSValue js_call_generator_function(JSContext *ctx, JSValueConst func_obj,
+@@ -21413,6 +21415,9 @@ static JSValue js_call_generator_function(JSContext *ctx, JSValueConst func_obj,
      JSValue obj, func_ret;
      JSGeneratorData *s;
  
@@ -92,7 +95,7 @@ index 8cbc85eb..7df9242d 100644
      s = js_mallocz(ctx, sizeof(*s));
      if (!s)
          return JS_EXCEPTION;
-@@ -21617,6 +21619,9 @@ static JSValue js_async_function_call(JSContext *ctx, JSValueConst func_obj,
+@@ -21617,6 +21622,9 @@ static JSValue js_async_function_call(JSContext *ctx, JSValueConst func_obj,
      JSValue promise;
      JSAsyncFunctionData *s;
  
@@ -102,7 +105,7 @@ index 8cbc85eb..7df9242d 100644
      s = js_mallocz(ctx, sizeof(*s));
      if (!s)
          return JS_EXCEPTION;
-@@ -22067,6 +22072,9 @@ static JSValue js_async_generator_function_call(JSContext *ctx,
+@@ -22067,6 +22075,9 @@ static JSValue js_async_generator_function_call(JSContext *ctx,
      JSValue obj, func_ret;
      JSAsyncGeneratorData *s;
  
@@ -112,7 +115,21 @@ index 8cbc85eb..7df9242d 100644
      s = js_mallocz(ctx, sizeof(*s));
      if (!s)
          return JS_EXCEPTION;
-@@ -65026,3 +65034,6 @@ uintptr_t js_std_cmd(int cmd, ...) {
+@@ -37222,10 +37233,13 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
+ 
+ #endif // QJS_DISABLE_PARSER
+ 
++static void qn_drop_cached_entry(JSFunctionBytecode *b);
++
+ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
+ {
+     int i;
+ 
++    qn_drop_cached_entry(b);
+     if (b->byte_code_buf)
+         free_bytecode_atoms(rt, b->byte_code_buf, b->byte_code_len, true);
+ 
+@@ -65026,3 +65040,6 @@ uintptr_t js_std_cmd(int cmd, ...) {
  #undef malloc
  #undef free
  #undef realloc
