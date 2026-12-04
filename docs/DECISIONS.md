@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-04 — Stale artifact cleanup requires evidence for each file
+
+A dead PID and a directory marker identify a previous qn output directory, not every file now inside it. A legitimate user comparison file can also have a generated-looking DLL or `.def` name. D1 must retain evidence of the files it actually reserved and skip ambiguous directories rather than infer ownership from filename shape. Retaining stale files is preferable to deleting someone else's output. Also document that a raw pointer to a previously replaced generated entry is not a supported way to restore a cache; clear it and let the driver recompile.
+
 ## 2026-12-04 — Temporarily cap implementation workers at three during the review queue
 
 `MAX_WORKERS=3` while the C11 timed comparison and the independent C4, C8 and D1 reviews are pending. Four simultaneous worker branches each reported a first quick invocation exceeding its outer 120–180 s shell allowance, then passed on rerun; these were not conformance failures. There are also multiple fresh verifier builds on this 6-core host. Limit verifier builds to two in flight, cap per-build parallelism, and do not overlap multi-hour full gates. Keep ready work going up to the reduced cap; restore four when the heavy comparison and review queue clear. The actual C11 full comparison still uses the original eight runner jobs.
