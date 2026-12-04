@@ -20,7 +20,7 @@
 | C3 | review | C | C1 | Locals, arguments and TDZ checks |
 | C4 | review | C | C1 | Arithmetic, comparisons and type predicates |
 | C5 | review | C | C1 | Control flow and operand-stack shuffles |
-| C6 | running | C | C1 | Calls, construction, apply and argument arrays |
+| C6 | review | C | C1 | Calls, construction, apply and argument arrays |
 | C7 | running | C | C1 | Objects and property access |
 | C8 | review | C | C1 | Closures and captured variable references |
 | C9 | review | C | C1 | Globals and declarations |
