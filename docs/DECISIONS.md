@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-04 — Compare callback locations separately from exception locations
+
+C7's computed-property key converter observes a different published caller PC in mem and interp. Its existing test prints the same event labels because it expects a different instruction by mode. Neither that output nor a matching later exception location proves parity inside the callback. Require a common expectation on ordinary source; distinguish exact bytecode positions from source lines if the pin maps several instructions to one line. Keep C1's valid-PC-before-effectful-helper contract. If a family cannot meet both requirements, refuse preparation before entry and document the limitation rather than replaying, patching the interpreter or accepting mode-specific results.
+
 ## 2026-12-04 — A successful tail call still owns the caller's operands
 
 The pin's terminal calls jump directly to `done` on success; they do not take the non-tail call's success path that immediately frees the inputs. The result is separate from the receiver/callee, updated arguments and any earlier operands still on the frame. Leave both tail opcodes interpreted until C16 can transfer that live prefix to the existing normal teardown on the generated activation actually invoked. Do not change the exceptional slot-12 handoff or simulate the order by freeing values early.
