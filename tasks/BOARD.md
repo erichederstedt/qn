@@ -21,7 +21,7 @@
 | C4 | review | C | C1 | Arithmetic, comparisons and type predicates |
 | C5 | review | C | C1 | Control flow and operand-stack shuffles |
 | C6 | review | C | C1 | Calls, construction, apply and argument arrays |
-| C7 | running | C | C1 | Objects and property access |
+| C7 | review | C | C1 | Objects and property access |
 | C8 | review | C | C1 | Closures and captured variable references |
 | C9 | review | C | C1 | Globals and declarations |
 | C10 | merged | C | C1 | Find and reduce the full test262 gate's long tail |
@@ -33,6 +33,8 @@
 | C16 | todo | C | C6, C7, D1 | Hand live tail-call operands to the normal QuickJS return path |
 | C17 | deferred | C | C5, C6, C7 | Prove spread apply in its original JavaScript callers |
 | C18 | deferred | C | C7, D1 | Revisit the supported contract for indexed reads |
+| C19 | deferred | C | C7, C5, D1 | Distinguish callback-visible and exceptional caller locations |
+| C20 | deferred | C | C7, C5, C18 | Restore two-operand property-key conversion on original source |
 | D1 | review | D | C1 | ★ DLL driver |
 | D2 | todo | D | D1 | ★ PDBs, JavaScript lines and named locals |
 | D3 | todo | D | D1 | ABI, reentrancy and DLL stress |
