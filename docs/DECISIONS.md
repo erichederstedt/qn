@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-04 — Do not substitute the callee realm for checked-local errors
+
+The pin creates `get_loc_check`, `put_loc_check` and duplicate `put_loc_check_init` errors with `caller_ctx`, even though the body runs with `ctx = b->realm`. A cross-realm host call makes that distinction observable without a previous JS frame. In contrast, the captured-reference checks use the callee `ctx`. Keep the three local checks interpreted until C13 exposes the real caller context per generated activation and C14 proves the opcode paths. Do not repurpose the public entry's context, change the frame layout, cache a context on the function, or replay a call.
+
 ## 2026-12-04 — Stale artifact cleanup requires evidence for each file
 
 A dead PID and a directory marker identify a previous qn output directory, not every file now inside it. A legitimate user comparison file can also have a generated-looking DLL or `.def` name. D1 must retain evidence of the files it actually reserved and skip ambiguous directories rather than infer ownership from filename shape. Retaining stale files is preferable to deleting someone else's output. Also document that a raw pointer to a previously replaced generated entry is not a supported way to restore a cache; clear it and let the driver recompile.

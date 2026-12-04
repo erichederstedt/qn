@@ -17,16 +17,18 @@
 | B6 | merged | B | B1 | Incremental registry and multi-family hook proof |
 | C1 | merged | C | B2 | ★ Emitter framework + memory driver + first opcodes |
 | C2 | todo | C | C1 | Constants and literals |
-| C3 | running | C | C1 | Locals, arguments and TDZ checks |
+| C3 | review | C | C1 | Locals, arguments and TDZ checks |
 | C4 | review | C | C1 | Arithmetic, comparisons and type predicates |
-| C5 | running | C | C1 | Control flow and operand-stack shuffles |
+| C5 | review | C | C1 | Control flow and operand-stack shuffles |
 | C6 | todo | C | C1 | Calls, construction, apply and argument arrays |
 | C7 | todo | C | C1 | Objects and property access |
-| C8 | todo | C | C1 | Closures and captured variable references |
-| C9 | todo | C | C1 | Globals and declarations |
+| C8 | running | C | C1 | Closures and captured variable references |
+| C9 | running | C | C1 | Globals and declarations |
 | C10 | merged | C | C1 | Find and reduce the full test262 gate's long tail |
 | C11 | review | C | C10 | Schedule the long full-mem test262 identities independently |
 | C12 | deferred | C | C8, C5, C6 | Revisit captured lexical this initialization |
+| C13 | todo | C | C3, D1 | Preserve the original caller context for generated-frame helpers |
+| C14 | todo | C | C3, C5, C13 | Lower checked local operations with the correct error realm |
 | D1 | running | D | C1 | ★ DLL driver |
 | D2 | todo | D | D1 | ★ PDBs, JavaScript lines and named locals |
 | D3 | todo | D | D1 | ABI, reentrancy and DLL stress |
