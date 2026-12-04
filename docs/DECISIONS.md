@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-04 — Withhold indexed reads rather than imitate an uncertain exception path
+
+C7's ordinary and throwing-accessor tests passed, including receiver retention for the two-result read. On a separate BigInt typed-array fast path, source review found that the pin and generated read do not check for a boxing failure at the same point. No failed allocation or JS outcome was observed. Never route an internal exception sentinel through JS as a normal result to match that code path. Do not specialize a cached function based on the receiver in one call. Until the supported domain or upstream contract is established, keep both unconditional indexed-read registrations off `main` and use the existing pre-entry interpreter fallback. This does not affect named field reads or establish a problem in their tests.
+
 ## 2026-12-04 — Compare callback locations separately from exception locations
 
 C7's computed-property key converter observes a different published caller PC in mem and interp. Its existing test prints the same event labels because it expects a different instruction by mode. Neither that output nor a matching later exception location proves parity inside the callback. Require a common expectation on ordinary source; distinguish exact bytecode positions from source lines if the pin maps several instructions to one line. Keep C1's valid-PC-before-effectful-helper contract. If a family cannot meet both requirements, refuse preparation before entry and document the limitation rather than replaying, patching the interpreter or accepting mode-specific results.

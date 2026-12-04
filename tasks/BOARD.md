@@ -32,6 +32,7 @@
 | C15 | deferred | C | C2, C5, D1 | Characterize TinyCC large-frame refusals under the existing stack budget |
 | C16 | todo | C | C6, C7, D1 | Hand live tail-call operands to the normal QuickJS return path |
 | C17 | deferred | C | C5, C6, C7 | Prove spread apply in its original JavaScript callers |
+| C18 | deferred | C | C7, D1 | Revisit the supported contract for indexed reads |
 | D1 | review | D | C1 | ★ DLL driver |
 | D2 | todo | D | D1 | ★ PDBs, JavaScript lines and named locals |
 | D3 | todo | D | D1 | ABI, reentrancy and DLL stress |
