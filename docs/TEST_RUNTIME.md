@@ -15,6 +15,11 @@ Evidence: `out/baseline/c1-r3-coord-full.log`, `c1-r3-full-timing.json`,
 `c1-r3-coord-full-results.json`, and `c1-r3-full-ctest.log`. The approved
 C1 code under test is unchanged in the C10 build. No new full run was made.
 
+After C10 integration, the coordinator's retained copies are in
+`out/phase-C/` on the main checkout. `out/phase-C/c10/` holds the bounded
+trial JSONL, a separate coordinator trial and the raw probe archive. The
+`out/baseline/` paths above describe the worker-local staging of that evidence.
+
 | Stage | Time (s) | What was timed |
 |---|---:|---|
 | Configure | 0.8 configure + 0.1 generate | CMake's own reports, not the whole process |

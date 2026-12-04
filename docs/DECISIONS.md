@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-04 — Distribute the slow full-mem tests without changing what is checked
+
+The bounded C10 pair made 120 real clang-cl calls for 120 generated units. Startup/driver cost is substantial; validating a captured unit took about as long as `clang-cl --version` in the small probe. Separation into two jobs reduced the three-trial median by 14.9% at equal work. Try the runner-only change first: submit the two executable Unicode-comment identities early and independently for parallel full mem. Keep the same `-a` variants, runner diagnostics, real pre-entry lint and exact baseline, and measure the full gate before stating a speedup. One observed distinct C input is not a license to skip future per-unit validation.
+
 ## 2026-12-04 — C1 contract released for memory mode and family authors
 
 - Compile only whole, eligible ordinary functions; a pre-entry rejection may interpret, but an entered function returns or throws exactly once through QuickJS. Keep the public by-value `QnEntry` and real frame. Helper ABI **v2** has slots 0–12 after `abi_version`. `call` (11) consumes on success only; `exception_stack` (12) exposes the exact surviving prefix to the existing engine unwinder. No native catch/finally or coroutine handling at this stage.
