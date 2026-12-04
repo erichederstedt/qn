@@ -2,7 +2,7 @@
 
 Planning snapshot, not an implementation or dispatch list. The pin's `quickjs-opcode.h` has 252 final `DEF` names, including short forms and `invalid`; lower-case `def` temporaries are excluded. Each final name appears in exactly one row below (omit the common `OP_` prefix). Short forms stay with their semantic family. The actual generated registry remains authoritative for what the engine supports.
 
-The numbers come from the **integrated C1 candidate `207efbee`**, `QN_STATS` on the 61-fixture differential corpus, mem mode. Recheck after C1 approval and refresh again from the 2,000-identity histogram at F0. Do not start family workers based on this snapshot alone.
+The numbers come from `QN_STATS` on the 61-fixture differential corpus, mem mode. All 183 per-fixture statistics rows at the approved C1 revision `a40df57f` matched `207efbee` except timing; the completed full check and merged `main` (`01dca3da`) also agree on these totals. C1 and its guides are accepted. Refresh again from the 2,000-identity histogram at F0.
 
 | Task / family | Assigned names | Installed instruction occurrences | Calls with a known blocker | Final opcode names |
 |---|---:|---:|---:|---|

@@ -2,6 +2,12 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-04 — C1 contract released for memory mode and family authors
+
+- Compile only whole, eligible ordinary functions; a pre-entry rejection may interpret, but an entered function returns or throws exactly once through QuickJS. Keep the public by-value `QnEntry` and real frame. Helper ABI **v2** has slots 0–12 after `abi_version`. `call` (11) consumes on success only; `exception_stack` (12) exposes the exact surviving prefix to the existing engine unwinder. No native catch/finally or coroutine handling at this stage.
+- The memory cache retains the relocated libtcc image; each invocation pins the image through reentry and code replacement. Serialize libtcc operations, not JS execution. Memory images are released on final ownership loss; D1's future DLLs have a different never-unload contract. D1 must identify the generated image **actually invoked** for both per-call guards and exceptional handoff.
+- Count compile attempts, distinct installed functions and completed native calls separately. Installed-opcode rows count static occurrences, and blocker-opcode rows count fallback calls. The stock test262 runner reports test identities, not a function denominator. Use the independent lint/strict memory probes to claim native execution, not raw parity or test262 pass counts alone.
+
 ## 2026-12-03 — Measure full-gate wall time without weakening the gate
 
 Finish the current run unchanged. Use its artifacts as C10's baseline; do not make someone wait hours to recreate timing data we already have. Compare bounded experiments at equal coverage and settings. Gate throughput is test infrastructure, not an invitation to optimize JS execution ahead of Phase I. Do not trade away a real lint failure, a variant, or an exact baseline check for a better time.
