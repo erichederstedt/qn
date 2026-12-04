@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-04 — Keep dense native-frame refusals separate from opcode coverage
+
+C2 demonstrated a real wide constant-pool read; C5 demonstrated supported branches. Separately, each encountered a dense body for which TinyCC's memory link requested `__chkstk` and refused before execution. Do not resolve the symbol with a substitute, disable probing or relax the per-call QuickJS stack budget to make either family look more complete. Preserve fallback and track the compiler-frame question as deferred C15. The large 32-bit `goto` rejected by the bytecode cap is another distinct limit.
+
 ## 2026-12-04 — Do not substitute the callee realm for checked-local errors
 
 The pin creates `get_loc_check`, `put_loc_check` and duplicate `put_loc_check_init` errors with `caller_ctx`, even though the body runs with `ctx = b->realm`. A cross-realm host call makes that distinction observable without a previous JS frame. In contrast, the captured-reference checks use the callee `ctx`. Keep the three local checks interpreted until C13 exposes the real caller context per generated activation and C14 proves the opcode paths. Do not repurpose the public entry's context, change the frame layout, cache a context on the function, or replay a call.

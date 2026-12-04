@@ -16,7 +16,7 @@
 | B5 | merged | B | B2, B3 | Decode the JS corpus in its execution grammar |
 | B6 | merged | B | B1 | Incremental registry and multi-family hook proof |
 | C1 | merged | C | B2 | ★ Emitter framework + memory driver + first opcodes |
-| C2 | running | C | C1 | Constants and literals |
+| C2 | review | C | C1 | Constants and literals |
 | C3 | review | C | C1 | Locals, arguments and TDZ checks |
 | C4 | review | C | C1 | Arithmetic, comparisons and type predicates |
 | C5 | review | C | C1 | Control flow and operand-stack shuffles |
@@ -29,6 +29,7 @@
 | C12 | deferred | C | C8, C5, C6 | Revisit captured lexical this initialization |
 | C13 | todo | C | C3, D1 | Preserve the original caller context for generated-frame helpers |
 | C14 | todo | C | C3, C5, C13 | Lower checked local operations with the correct error realm |
+| C15 | deferred | C | C2, C5, D1 | Characterize TinyCC large-frame refusals under the existing stack budget |
 | D1 | review | D | C1 | ★ DLL driver |
 | D2 | todo | D | D1 | ★ PDBs, JavaScript lines and named locals |
 | D3 | todo | D | D1 | ABI, reentrancy and DLL stress |
