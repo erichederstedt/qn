@@ -2,6 +2,10 @@
 
 Project decisions are recorded here in reverse chronological order unless a decision explicitly belongs to a named phase.
 
+## 2026-12-04 — Attribute test262 artifacts to the run that produced them
+
+The collector waits on the current plan's jobs; an output directory is not itself a manifest of those jobs. A shorter plan can leave older, higher-numbered chunk files on disk. For timed comparisons, start with a fresh capture, verify the expected stage and chunk inventory, and compare by exact identity, variant and multiline failure record. Do not silently include stale files, delete existing diagnostic evidence, or treat a flushed timing line as a verdict. The unified `check.py` log buffers a step's stdout/stderr; live streaming is outside C11.
+
 ## 2026-12-04 — Keep dense native-frame refusals separate from opcode coverage
 
 C2 demonstrated a real wide constant-pool read; C5 demonstrated supported branches. Separately, each encountered a dense body for which TinyCC's memory link requested `__chkstk` and refused before execution. Do not resolve the symbol with a substitute, disable probing or relax the per-call QuickJS stack budget to make either family look more complete. Preserve fallback and track the compiler-frame question as deferred C15. The large 32-bit `goto` rejected by the bytecode cap is another distinct limit.
