@@ -17,8 +17,8 @@
 | B6 | merged | B | B1 | Incremental registry and multi-family hook proof |
 | C1 | merged | C | B2 | ★ Emitter framework + memory driver + first opcodes |
 | C2 | todo | C | C1 | Constants and literals |
-| C3 | todo | C | C1 | Locals, arguments and TDZ checks |
-| C4 | running | C | C1 | Arithmetic, comparisons and type predicates |
+| C3 | running | C | C1 | Locals, arguments and TDZ checks |
+| C4 | review | C | C1 | Arithmetic, comparisons and type predicates |
 | C5 | todo | C | C1 | Control flow and operand-stack shuffles |
 | C6 | todo | C | C1 | Calls, construction, apply and argument arrays |
 | C7 | todo | C | C1 | Objects and property access |
