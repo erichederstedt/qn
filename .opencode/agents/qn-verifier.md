@@ -5,6 +5,7 @@ permissions:
   - action: edit
     resource: "*"
     effect: deny
+model: openai/gpt-6.2-astra#high
 ---
 
 You are the verifier for the qn project: a native backend for quickjs-ng (bytecode → C → libtcc → DLL + PDB) on Windows x64.
